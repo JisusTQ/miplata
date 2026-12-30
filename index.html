@@ -9,309 +9,343 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="apple-touch-icon" href="icon-192.png" />
-<meta name="theme-color" content="#f3f0e8" media="(prefers-color-scheme: light)" />
-<meta name="theme-color" content="#111311" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#e8eeed" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#10242b" media="(prefers-color-scheme: dark)" />
 <title>MiPlata</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='26' fill='%231d6a4c'/><text x='50' y='70' font-size='60' text-anchor='middle' fill='%23fffdf8' font-family='Georgia'>$</text></svg>" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='26' fill='%2310242b'/><text x='50' y='70' font-size='60' text-anchor='middle' fill='%23f6c52b' font-weight='800' font-family='Archivo,Arial,sans-serif'>$</text></svg>" />
 <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet" />
 <style>
 :root {
-  --bg: #f3f0e8; --surface: #fffdf8; --surface-2: #f2eee4; --line: #e4ded0; --line-2: #d6cfbe;
-  --ink: #1c1a15; --muted: #6b6555; --subtle: #8f8873;
-  --accent: #1d6a4c; --accent-ink: #fffdf8; --accent-soft: #dcebe2;
-  --inc: #1c7f52; --inc-soft: #e1f0e6;
-  --exp: #bb4a2b; --exp-soft: #f6e3dc;
-  --loan: #9a6514; --loan-soft: #f4e9d2;
-  --cust: #6248a8; --cust-soft: #ebe4f7;
-  --card: #2b63a6; --card-soft: #e1eaf6;
-  --shadow: 0 1px 2px rgba(40,32,10,.06), 0 6px 20px -8px rgba(40,32,10,.12);
-  --radius: 18px; --radius-s: 12px;
+  --bg: #e8eeed; --surface: #ffffff; --surface-2: #edf2f1; --line: #d3dedc; --line-2: #a9bbb9;
+  --ink: #10242b; --muted: #465e65; --subtle: #5d757a;
+  --accent: #f6c52b; --accent-ink: #10242b; --accent-soft: #fdf0c4; --accent-text: #0b5563;
+  --inc: #17794a; --exp: #b93a2e; --loan: #9a4f0c; --cust: #6a45a8; --card: #1f62a6;
+  --b-free: #2f9a63; --b-card: #3f82c7; --b-other: #8a68c4;
+  --radius: 12px;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #111311; --surface: #191c19; --surface-2: #212521; --line: #2b302b; --line-2: #384038;
-    --ink: #ece8dc; --muted: #a59f8f; --subtle: #7b766a;
-    --accent: #63c99a; --accent-ink: #0f1a14; --accent-soft: #1d3329;
-    --inc: #63c99a; --inc-soft: #1b2f25;
-    --exp: #ee8b69; --exp-soft: #3a231b;
-    --loan: #e2b35c; --loan-soft: #352a17;
-    --cust: #b09bf0; --cust-soft: #2a2440;
-    --card: #85b4ee; --card-soft: #1d2a3b;
-    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px -10px rgba(0,0,0,.5);
+    --bg: #10242b; --surface: #17313a; --surface-2: #20404a; --line: #2b4c56; --line-2: #4a6d77;
+    --ink: #edf3ee; --muted: #b0c3c3; --subtle: #92aaac;
+    --accent-soft: #3d3f22; --accent-text: #f6c52b;
+    --inc: #67cd92; --exp: #f58a7d; --loan: #f2a964; --cust: #bda6f0; --card: #86bbf0;
+    --b-free: #4cb87c; --b-card: #5b9fe0; --b-other: #9d7fdb;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #111311; --surface: #191c19; --surface-2: #212521; --line: #2b302b; --line-2: #384038;
-  --ink: #ece8dc; --muted: #a59f8f; --subtle: #7b766a;
-  --accent: #63c99a; --accent-ink: #0f1a14; --accent-soft: #1d3329;
-  --inc: #63c99a; --inc-soft: #1b2f25;
-  --exp: #ee8b69; --exp-soft: #3a231b;
-  --loan: #e2b35c; --loan-soft: #352a17;
-  --cust: #b09bf0; --cust-soft: #2a2440;
-  --card: #85b4ee; --card-soft: #1d2a3b;
-  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px -10px rgba(0,0,0,.5);
+  --bg: #10242b; --surface: #17313a; --surface-2: #20404a; --line: #2b4c56; --line-2: #4a6d77;
+  --ink: #edf3ee; --muted: #b0c3c3; --subtle: #92aaac;
+  --accent-soft: #3d3f22; --accent-text: #f6c52b;
+  --inc: #67cd92; --exp: #f58a7d; --loan: #f2a964; --cust: #bda6f0; --card: #86bbf0;
+  --b-free: #4cb87c; --b-card: #5b9fe0; --b-other: #9d7fdb;
   color-scheme: dark;
+}
+:root, :root[data-theme] {
+  --inc-soft: color-mix(in srgb, var(--inc) 16%, var(--surface)); --exp-soft: color-mix(in srgb, var(--exp) 16%, var(--surface));
+  --loan-soft: color-mix(in srgb, var(--loan) 16%, var(--surface)); --cust-soft: color-mix(in srgb, var(--cust) 16%, var(--surface));
+  --card-soft: color-mix(in srgb, var(--card) 16%, var(--surface));
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; padding: 0; background: var(--bg); }
-body { font-family: "Manrope", system-ui, sans-serif; color: var(--ink); font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+body { font-family: "Archivo", system-ui, sans-serif; color: var(--ink); font-size: 16px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
-.num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
-.serif { font-family: "Fraunces", Georgia, serif; font-optical-sizing: auto; }
+h1, h2, h3, p, ul { margin: 0; padding: 0; }
+h1, h2, h3 { font-stretch: 88%; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; }
+h1 { font-size: 32px; } h2 { font-size: 20px; } h3 { font-size: 17px; }
+.num { font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.strong { font-weight: 700; }
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.plain { border: 0; background: none; padding: 0; text-align: left; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
 
-/* ── Shell ── */
-.app { min-height: 100vh; display: grid; grid-template-columns: 240px 1fr; }
-.sidebar { position: sticky; top: 0; height: 100vh; padding: 22px 16px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; background: var(--bg); }
-.brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 18px; font-family: "Fraunces", serif; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
-.brand-mark { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-size: 16px; font-family: "Fraunces", serif; }
-.nav-btn { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; border: 0; background: transparent; color: var(--muted); font-weight: 600; font-size: 14px; text-align: left; }
-.nav-btn:hover { background: var(--surface-2); color: var(--ink); }
-.nav-btn.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+/* Estructura */
+.app { min-height: 100vh; display: grid; grid-template-columns: 224px 1fr; }
+.sidebar { position: sticky; top: 0; height: 100vh; padding: 24px 14px; display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 20px; font-stretch: 80%; font-size: 24px; font-weight: 750; letter-spacing: -0.01em; }
+.brand-mark { width: 30px; height: 30px; border-radius: 7px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-size: 20px; font-weight: 800; }
+.nav-btn { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; border: 0; background: transparent; color: var(--muted); font-weight: 550; text-align: left; }
+.nav-btn:hover { color: var(--ink); background: var(--surface-2); }
+.nav-btn.on { background: var(--surface); color: var(--ink); font-weight: 700; }
 .nav-btn svg { width: 19px; height: 19px; }
-.sidebar .btn-primary { margin: 0 0 14px; justify-content: center; }
-.sidebar-foot { margin-top: auto; padding: 10px 12px; font-size: 12px; color: var(--subtle); display: flex; align-items: center; gap: 8px; }
-.dot { width: 7px; height: 7px; border-radius: 99px; background: var(--subtle); display: inline-block; }
-.dot.on { background: var(--inc); }
+.sidebar .btn-primary { margin: 0 0 16px; justify-content: center; padding: 12px; font-size: 16px; }
+.sidebar-foot { margin-top: auto; padding: 10px 12px; font-size: 13px; color: var(--subtle); display: flex; align-items: center; gap: 8px; }
+.dot { width: 8px; height: 8px; border-radius: 99px; background: var(--subtle); display: inline-block; flex: none; }
+.dot.on { background: var(--b-free); }
+.content { min-width: 0; padding: 32px 40px 80px; max-width: 1200px; width: 100%; }
+.topbar, .bottomnav, .fab { display: none; }
 
-.content { min-width: 0; padding: 28px 36px 80px; max-width: 1180px; width: 100%; }
-.topbar { display: none; }
-.bottomnav { display: none; }
-.fab { display: none; }
+.page-h { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
+.big { font-size: 48px; font-stretch: 78%; font-weight: 750; letter-spacing: -0.02em; line-height: 1.05; margin-top: 6px; }
 
-/* ── Page header ── */
-.page-h { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
-.page-h h1 { font-family: "Fraunces", serif; font-weight: 600; font-size: 30px; letter-spacing: -0.02em; margin: 0; line-height: 1.1; }
-.eyebrow { font-size: 12px; font-weight: 700; color: var(--subtle); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 4px; }
+/* La franja: toda la plata en las manos */
+.money { margin-bottom: 26px; }
+.money-l { font-size: 20px; color: var(--muted); font-weight: 600; }
+.money-v { font-size: clamp(52px, 8vw, 88px); font-stretch: 74%; font-weight: 780; letter-spacing: -0.025em; line-height: 1; margin: 4px 0 20px; }
+.band { display: flex; gap: 3px; height: 60px; border-radius: 8px; overflow: hidden; }
+.band span { min-width: 5px; flex-basis: 0; background: var(--c); }
+.b-free { --c: var(--b-free); } .b-card { --c: var(--b-card); }
+.b-other { --c: repeating-linear-gradient(115deg, var(--b-other) 0 5px, color-mix(in srgb, var(--b-other) 62%, var(--bg)) 5px 9px); }
+.b-other.b-alt { --c: repeating-linear-gradient(115deg, color-mix(in srgb, var(--b-other) 70%, var(--b-card)) 0 3px, color-mix(in srgb, var(--b-other) 34%, var(--bg)) 3px 7px); }
+.band-k { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px 24px; margin-top: 16px; }
+.band-k li { display: grid; grid-template-columns: 16px 1fr; column-gap: 9px; align-items: center; color: var(--muted); font-size: 15px; }
+.band-k b { grid-column: 2; color: var(--ink); font-size: 22px; font-stretch: 85%; font-weight: 700; line-height: 1.2; }
+.swatch { width: 16px; height: 16px; border-radius: 4px; background: var(--c); }
+.money .note { margin-top: 14px; }
 
-.month { display: inline-flex; align-items: center; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px; box-shadow: var(--shadow); }
-.month button { width: 32px; height: 32px; border-radius: 99px; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; }
+/* Registro rápido */
+.quickbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 28px; }
+.qchip { flex: none; display: inline-flex; align-items: center; gap: 8px; border: 0; background: var(--accent); color: var(--accent-ink); border-radius: 99px; padding: 10px 16px; font-weight: 650; white-space: nowrap; }
+.qchip:hover { filter: brightness(1.05); }
+.qchip.alt { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line-2); }
+
+/* Cuentas, tarjeta y deudas: una sola hoja con columnas */
+.ledger { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--surface); border-radius: var(--radius); }
+.col { padding: 22px 24px 20px; display: flex; flex-direction: column; min-width: 0; }
+.col + .col { border-left: 1px solid var(--line); }
+.card-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.card-h .sub { font-size: 14px; color: var(--subtle); }
+.lines { margin-bottom: 14px; }
+.line { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.line:first-child { border-top: 0; }
+.line > span { color: var(--muted); min-width: 0; }
+.line b { font-weight: 650; }
+.line.zero b { color: var(--subtle); font-weight: 500; }
+.line.act > span { flex: 1; }
+.line.sum b { font-size: 21px; font-stretch: 85%; font-weight: 750; }
+.line.sum > span { color: var(--ink); font-weight: 650; }
+.col .note, .ledger + .note { margin-bottom: 14px; }
+.col-foot { margin-top: auto; display: flex; align-items: center; gap: 16px; }
+.link { border: 0; background: none; color: var(--accent-text); font-weight: 650; font-size: 15px; padding: 4px 0; }
+.link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.fixed { margin-top: 14px; padding: 18px 24px; border-radius: var(--radius); background: var(--surface); }
+.fixed .card-h { justify-content: flex-start; margin-bottom: 0; flex-wrap: wrap; }
+.fixed .card-h .link { margin-left: auto; }
+.fixed.ok { background: transparent; padding: 14px 24px; box-shadow: inset 0 0 0 1px var(--line); }
+.fixed.ok h2 { font-size: 16px; }
+.fixed-l { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-top: 14px; }
+.fix { border: 0; background: var(--surface-2); border-radius: 8px; padding: 12px 14px; text-align: left; display: grid; gap: 1px; }
+.fix-n { font-weight: 650; } .fix b { font-size: 19px; font-stretch: 85%; }
+.fix-d { font-size: 14px; color: var(--subtle); } .fix.late .fix-d { color: var(--loan); font-weight: 650; }
+.fix-a { margin-top: 6px; color: var(--accent-text); font-weight: 650; font-size: 15px; }
+
+/* El mes */
+.month-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 44px 0 14px; }
+.month-h h2 { font-size: 28px; }
+.month { display: inline-flex; align-items: center; background: var(--surface); border-radius: 99px; padding: 3px; }
+.month button { width: 38px; height: 38px; border-radius: 99px; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; }
 .month button:disabled { opacity: .3; cursor: default; }
 .month button:not(:disabled):hover { background: var(--surface-2); color: var(--ink); }
-.month button svg { width: 16px; height: 16px; }
-.month select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; font-weight: 700; font-size: 14px; padding: 0 8px; min-width: 92px; text-align: center; text-align-last: center; cursor: pointer; outline: none; }
+.month button svg { width: 17px; height: 17px; }
+.month select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; font-weight: 650; padding: 0 6px; min-width: 88px; text-align: center; text-align-last: center; cursor: pointer; }
+.month option { background: var(--surface); color: var(--ink); }
+.flow { display: flex; gap: 14px 44px; flex-wrap: wrap; margin-bottom: 14px; }
+.flow span { display: block; color: var(--muted); font-size: 15px; }
+.flow b { font-size: 28px; font-stretch: 80%; font-weight: 750; letter-spacing: -0.01em; line-height: 1.15; }
+.ratio { height: 12px; border-radius: 4px; background: var(--b-free); overflow: hidden; }
+.ratio > div { height: 100%; background: var(--exp); box-shadow: 3px 0 0 var(--bg); }
+.hint { font-size: 14px; color: var(--subtle); margin-top: 8px; max-width: 72ch; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px 40px; margin-top: 30px; align-items: start; }
+.bar-row { margin-bottom: 14px; }
+.bar-top { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; margin-bottom: 5px; }
+.bar-top span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-top span:last-child { font-weight: 650; }
+.bar-top small { color: var(--subtle); margin-left: 7px; font-size: 14px; }
+.bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; }
+.bar > div { height: 100%; border-radius: 3px; }
 
-/* ── Cards ── */
-.grid { display: grid; gap: 16px; }
+/* Tarjeta */
+.cuts { display: grid; gap: 4px; }
+.cut { display: grid; grid-template-columns: 92px 1fr auto; gap: 14px; align-items: center; padding: 6px 0; color: var(--muted); }
+.cut b { font-weight: 600; min-width: 96px; text-align: right; }
+.cut.now { color: var(--ink); } .cut.now b { font-weight: 750; font-size: 19px; }
+.cut-b { display: flex; gap: 2px; height: 14px; }
+.cut.now .cut-b { height: 24px; }
+.cut-b i { background: var(--b-card); border-radius: 3px; } .cut-b i.buy { background: var(--exp); }
+.plan { display: block; width: 100%; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; padding: 14px 0; }
+.plan:first-of-type { border-top: 0; padding-top: 2px; }
+.plan:hover b:first-child { text-decoration: underline; text-underline-offset: 3px; }
+.plan-t { display: flex; justify-content: space-between; gap: 12px; } .plan-t b { font-weight: 650; } .plan-t .num { font-weight: 500; }
+.plan-s { font-size: 14px; color: var(--subtle); white-space: normal; }
+.steps { display: flex; gap: 3px; margin: 8px 0 6px; }
+.steps i { flex: 1; height: 8px; border-radius: 2px; background: color-mix(in srgb, var(--b-card) 28%, var(--bg)); }
+.steps i.on { background: var(--b-card); }
+
+/* Bloques generales */
+.grid { display: grid; gap: 14px; }
 .grid-2 { grid-template-columns: 1fr 1fr; }
 .grid-3 { grid-template-columns: repeat(3, 1fr); }
-.top-grid { grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); min-width: 0; }
-.card-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
-.card-h h3 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
-.card-h .sub { font-size: 12px; color: var(--subtle); font-weight: 600; }
-.link { border: 0; background: none; color: var(--accent); font-weight: 700; font-size: 13px; padding: 0; }
-
-.hero { position: relative; overflow: hidden; background: var(--accent); color: var(--accent-ink); border-radius: 22px; padding: 26px 28px; box-shadow: var(--shadow); }
-.hero::after { content: ""; position: absolute; right: -60px; top: -80px; width: 260px; height: 260px; border-radius: 50%; border: 36px solid rgba(255,255,255,.07); }
-.hero-l { font-size: 13px; font-weight: 700; opacity: .8; letter-spacing: .02em; }
-.hero-v { font-family: "Fraunces", serif; font-size: 46px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; margin: 6px 0 18px; }
-.hero-sub { display: flex; gap: 28px; flex-wrap: wrap; position: relative; z-index: 1; }
-.hero-sub div { font-size: 12px; opacity: .8; font-weight: 600; }
-.hero-sub b { display: block; font-size: 17px; opacity: 1; font-weight: 700; margin-top: 2px; }
-
-.stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.stat-l { font-size: 12px; font-weight: 700; color: var(--muted); display: flex; align-items: center; gap: 8px; }
-.stat-v { font-size: 21px; font-weight: 800; letter-spacing: -0.02em; }
-.sw { width: 8px; height: 8px; border-radius: 3px; display: inline-block; flex: none; }
-
+.card { background: var(--surface); border-radius: var(--radius); padding: 22px 24px; min-width: 0; }
+.stat { background: var(--surface); border: 0; border-radius: var(--radius); padding: 16px 18px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stat-l { font-size: 15px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.stat-v { font-size: 24px; font-stretch: 82%; font-weight: 750; }
+.sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
 .tone-inc { color: var(--inc); } .tone-exp { color: var(--exp); } .tone-loan { color: var(--loan); } .tone-cust { color: var(--cust); } .tone-card { color: var(--card); } .tone-muted { color: var(--muted); }
 .bg-inc { background: var(--inc); } .bg-exp { background: var(--exp); } .bg-loan { background: var(--loan); } .bg-cust { background: var(--cust); } .bg-card { background: var(--card); }
-
-/* month summary */
 .split { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
-.split .k { font-size: 12px; color: var(--muted); font-weight: 600; }
-.split .v { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }
-.ratio { height: 10px; border-radius: 99px; background: var(--inc-soft); overflow: hidden; display: flex; }
-.ratio > div { height: 100%; background: var(--exp); border-radius: 99px; }
-.hint { font-size: 12px; color: var(--subtle); margin-top: 8px; }
-
-/* bars */
-.bar-row { margin-bottom: 13px; }
-.bar-top { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; margin-bottom: 6px; }
-.bar-top span:first-child { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bar-top span:last-child { font-weight: 700; white-space: nowrap; }
-.bar-top small { color: var(--subtle); font-weight: 600; margin-left: 6px; }
-.bar { height: 7px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
-.bar > div { height: 100%; border-radius: 99px; }
-
-/* person rows */
-.prow { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
-.prow:first-child { border-top: 0; padding-top: 0; }
-.avatar { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; font-size: 14px; flex: none; }
+.split .k { font-size: 14px; color: var(--muted); }
+.split .v { font-size: 20px; font-stretch: 82%; font-weight: 750; }
+.prow { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+.prow:first-child { border-top: 0; }
+.avatar { width: 36px; height: 36px; border-radius: 99px; display: grid; place-items: center; font-weight: 700; flex: none; }
 .prow .who { flex: 1; min-width: 0; }
-.prow .who b { display: block; font-size: 14px; }
-.prow .who span { font-size: 12px; color: var(--muted); }
-.prow .amt { font-weight: 800; font-size: 15px; white-space: nowrap; }
+.prow .who b { display: block; font-weight: 650; }
+.prow .who span { font-size: 14px; color: var(--muted); }
+.prow .who > span.num { white-space: normal; }
+.prow .amt { font-weight: 700; }
 
-/* ── Movement feed ── */
+/* Movimientos */
 .feed-tools { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
-.search { flex: 1; min-width: 200px; display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; height: 42px; }
-.search svg { width: 17px; height: 17px; color: var(--subtle); flex: none; }
-.search input { border: 0; outline: none; background: transparent; width: 100%; font-size: 14px; }
-.seg { display: inline-flex; background: var(--surface-2); border-radius: 12px; padding: 3px; gap: 2px; flex-wrap: wrap; }
-.seg button { border: 0; background: transparent; padding: 8px 13px; border-radius: 9px; font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; }
-.seg button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
-.totals { display: flex; gap: 18px; font-size: 13px; color: var(--muted); font-weight: 600; margin: -4px 0 14px; flex-wrap: wrap; }
-.totals b { font-weight: 800; }
-.day-h { font-size: 12px; font-weight: 800; color: var(--subtle); text-transform: uppercase; letter-spacing: .06em; padding: 16px 4px 8px; }
-.day-h:first-child { padding-top: 0; }
-.list { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
-.mrow { display: flex; align-items: center; gap: 12px; padding: 12px 16px; width: 100%; border: 0; border-top: 1px solid var(--line); background: transparent; text-align: left; }
+.search { flex: 1; min-width: 200px; display: flex; align-items: center; gap: 8px; background: var(--surface); border-radius: 8px; padding: 0 14px; height: 46px; }
+.search:focus-within { box-shadow: 0 0 0 2px var(--accent-text); }
+.search svg { width: 18px; height: 18px; color: var(--subtle); flex: none; }
+.search input { border: 0; outline: none; background: transparent; width: 100%; }
+.seg { display: inline-flex; background: var(--surface-2); border-radius: 9px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+.seg button { border: 0; background: transparent; padding: 9px 14px; border-radius: 7px; font-size: 15px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.seg button.on { background: var(--ink); color: var(--bg); }
+.totals { display: flex; gap: 18px; font-size: 15px; color: var(--muted); margin: -2px 0 14px; flex-wrap: wrap; }
+.day-h { font-size: 15px; font-weight: 650; color: var(--muted); padding: 20px 4px 8px; }
+.list { background: var(--surface); border-radius: var(--radius); overflow: hidden; }
+.mrow { display: flex; align-items: center; gap: 12px; padding: 11px 16px; width: 100%; border: 0; border-top: 1px solid var(--line); background: transparent; text-align: left; }
 .mrow:first-child { border-top: 0; }
-.mrow:hover { background: var(--surface-2); }
-.micon { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; font-size: 18px; flex: none; }
+button.mrow:hover { background: var(--surface-2); }
+.micon { width: 38px; height: 38px; border-radius: 9px; display: grid; place-items: center; font-size: 17px; flex: none; }
 .mmain { flex: 1; min-width: 0; }
-.mtitle { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mmeta { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mtitle { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mmeta { font-size: 14px; color: var(--subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mamt { text-align: right; white-space: nowrap; }
-.mamt b { display: block; font-size: 15px; font-weight: 800; }
-.mamt span { font-size: 11px; color: var(--subtle); font-weight: 600; }
+.mamt b { display: block; font-weight: 700; }
+.mamt span { font-size: 13px; color: var(--subtle); }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 99px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+.chip.inc { background: var(--inc-soft); color: var(--inc); } .chip.exp { background: var(--exp-soft); color: var(--exp); } .chip.loan { background: var(--loan-soft); color: var(--loan); }
+.chip.cust { background: var(--cust-soft); color: var(--cust); } .chip.card { background: var(--card-soft); color: var(--card); }
 
-.chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
-.chip.inc { background: var(--inc-soft); color: var(--inc); } .chip.exp { background: var(--exp-soft); color: var(--exp); }
-.chip.loancard { background: var(--loan-soft); color: var(--loan); } .chip.cust { background: var(--cust-soft); color: var(--cust); } .chip.card { background: var(--card-soft); color: var(--card); }
-
-/* ── Loans ── */
+/* Préstamos */
 .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
-.pill { border: 1px solid var(--line); background: var(--surface); padding: 7px 13px; border-radius: 99px; font-size: 13px; font-weight: 700; color: var(--muted); }
-.pill.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.loancard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+.pill { border: 0; box-shadow: inset 0 0 0 1.5px var(--line-2); background: transparent; padding: 8px 14px; border-radius: 99px; font-size: 15px; font-weight: 600; color: var(--muted); }
+.pill.on { background: var(--ink); color: var(--bg); box-shadow: none; }
+.loancard { background: var(--surface); border-radius: var(--radius); padding: 18px 20px; }
 .loancard.done { opacity: .62; }
 .loan-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
-.loan-top .who b { font-size: 16px; display: block; }
-.loan-top .who span { font-size: 12px; color: var(--muted); }
+.loan-top .who b { font-size: 17px; display: block; }
+.loan-top .who span { font-size: 14px; color: var(--muted); }
 .loan-amt { text-align: right; }
-.loan-amt b { font-size: 18px; font-weight: 800; display: block; }
+.loan-amt b { font-size: 20px; font-stretch: 85%; font-weight: 750; display: block; }
 .loan-amt .chip { margin-top: 5px; }
-.prog { height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin: 6px 0 6px; }
-.prog > div { height: 100%; background: var(--inc); border-radius: 99px; }
-.prog-l { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; }
-.pays { margin-top: 12px; background: var(--surface-2); border-radius: 12px; padding: 4px 12px; }
-.pay { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 7px 0; border-top: 1px solid var(--line); color: var(--muted); }
+.prog { height: 8px; background: var(--surface-2); border-radius: 3px; overflow: hidden; margin: 6px 0; }
+.prog > div { height: 100%; background: var(--b-free); }
+.prog-l { display: flex; justify-content: space-between; font-size: 14px; font-weight: 650; }
+.pays { margin-top: 12px; background: var(--surface-2); border-radius: 8px; padding: 4px 14px; }
+.pay { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; padding: 8px 0; border-top: 1px solid var(--line); color: var(--muted); }
 .pay:first-child { border-top: 0; }
-.pay b { color: var(--inc); font-weight: 800; }
+.pay b { color: var(--inc); font-weight: 700; }
 .loan-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
 
-/* ── Buttons & forms ── */
-.btn { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 11px; padding: 9px 14px; font-weight: 700; font-size: 13px; white-space: nowrap; }
-.btn:hover { border-color: var(--line-2); }
-.btn svg { width: 16px; height: 16px; }
-.btn-primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
-.btn-primary:hover { filter: brightness(1.06); }
-.btn-danger { color: var(--exp); background: var(--exp-soft); border-color: transparent; }
-.btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
-.btn-block { width: 100%; justify-content: center; padding: 13px; font-size: 15px; border-radius: 13px; }
-.icon-btn { width: 36px; height: 36px; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--muted); display: grid; place-items: center; flex: none; }
-.icon-btn svg { width: 17px; height: 17px; }
-
-.form { display: grid; gap: 16px; }
-.field-l { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 7px; display: flex; justify-content: space-between; }
-.input { width: 100%; background: var(--surface-2); border: 1px solid transparent; border-radius: 12px; padding: 12px 14px; font-size: 15px; outline: none; }
-.input:focus { border-color: var(--accent); background: var(--surface); }
-textarea.input { font-family: ui-monospace, monospace; font-size: 12px; resize: vertical; }
-.amount { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; padding: 12px 16px; }
+/* Botones y formularios */
+.btn { display: inline-flex; align-items: center; gap: 7px; border: 0; box-shadow: inset 0 0 0 1.5px var(--line-2); background: transparent; color: var(--ink); border-radius: 8px; padding: 9px 14px; font-weight: 650; font-size: 15px; white-space: nowrap; }
+.btn:hover { background: var(--surface-2); }
+.btn.small { padding: 5px 10px; font-size: 14px; }
+.btn svg { width: 17px; height: 17px; }
+.btn-primary { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+.btn-primary:hover { background: var(--accent); filter: brightness(1.05); }
+.btn-danger { color: var(--exp); background: var(--exp-soft); box-shadow: none; }
+.btn-ghost { box-shadow: none; color: var(--muted); }
+.btn-block { width: 100%; justify-content: center; padding: 14px; font-size: 17px; border-radius: 9px; }
+.icon-btn { width: 40px; height: 40px; border-radius: 8px; border: 0; background: var(--surface-2); color: var(--muted); display: grid; place-items: center; flex: none; }
+.icon-btn svg { width: 18px; height: 18px; }
+.form { display: grid; gap: 18px; }
+.field-l { font-size: 15px; font-weight: 600; color: var(--muted); margin-bottom: 7px; display: flex; justify-content: space-between; }
+.input { width: 100%; background: var(--surface-2); border: 1.5px solid transparent; border-radius: 8px; padding: 12px 14px; outline: none; }
+.input:focus { border-color: var(--accent-text); }
+.input::placeholder { color: var(--subtle); opacity: 1; }
+textarea.input { font-family: ui-monospace, monospace; font-size: 13px; resize: vertical; }
+.amount { font-size: 38px; font-stretch: 78%; font-weight: 750; padding: 8px 16px; }
 .amount-wrap { position: relative; }
-.amount-wrap::before { content: "$"; position: absolute; left: 16px; top: 50%; transform: translateY(-50%); font-size: 22px; font-weight: 700; color: var(--subtle); }
-.amount-wrap .amount { padding-left: 36px; }
-.opts { display: flex; gap: 6px; flex-wrap: wrap; }
-.opt { border: 1px solid var(--line); background: var(--surface); padding: 8px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.opt.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 800; }
-.note { font-size: 12px; font-weight: 600; padding: 10px 12px; border-radius: 10px; }
-.note.card { background: var(--card-soft); color: var(--card); }
-.note.loancard { background: var(--loan-soft); color: var(--loan); }
-.note.inc { background: var(--inc-soft); color: var(--inc); }
+.amount-wrap::before { content: "$"; position: absolute; left: 16px; top: 50%; transform: translateY(-50%); font-size: 28px; font-stretch: 78%; font-weight: 650; color: var(--subtle); }
+.amount-wrap .amount { padding-left: 40px; }
+.opts { display: flex; gap: 7px; flex-wrap: wrap; }
+.opt { border: 0; box-shadow: inset 0 0 0 1.5px var(--line-2); background: transparent; padding: 9px 13px; border-radius: 8px; font-size: 15px; font-weight: 550; color: var(--ink); }
+.opt.on { box-shadow: none; background: var(--ink); color: var(--bg); font-weight: 650; }
+.note { font-size: 15px; padding: 11px 14px; border-radius: 8px; }
+.note.card { background: var(--card-soft); padding: 11px 14px; } .note.loan { background: var(--loan-soft); } .note.inc { background: var(--inc-soft); } .note.exp { background: var(--exp-soft); }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.confirm { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; font-size: 13px; font-weight: 700; color: var(--exp); }
+.confirm { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; font-weight: 650; color: var(--exp); }
 
-/* ── Sheet / modal ── */
-.sheet-bg { position: fixed; inset: 0; background: rgba(15,12,5,.45); backdrop-filter: blur(3px); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; animation: fade .15s ease; }
-.sheet { background: var(--surface); border-radius: 22px; width: 100%; max-width: 480px; max-height: 88vh; overflow-y: auto; padding: 22px; box-shadow: 0 30px 80px -20px rgba(0,0,0,.4); animation: rise .2s ease; }
+.sheet-bg { position: fixed; inset: 0; background: rgba(6, 18, 22, .62); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.sheet { background: var(--surface); border-radius: 16px; width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; padding: 24px; animation: rise .18s ease-out; }
 .sheet-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
-.sheet-h h3 { margin: 0; font-family: "Fraunces", serif; font-weight: 600; font-size: 22px; letter-spacing: -0.02em; }
+.sheet-h h3 { font-size: 24px; }
 .grab { display: none; }
-@keyframes fade { from { opacity: 0 } }
-@keyframes rise { from { transform: translateY(14px); opacity: 0 } }
+@keyframes rise { from { transform: translateY(18px); } }
+.quick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.quick button { border: 0; background: var(--surface-2); border-radius: 9px; padding: 14px; text-align: left; display: flex; flex-direction: column; gap: 9px; }
+.quick button:hover { box-shadow: inset 0 0 0 1.5px var(--line-2); }
+.quick div span { font-size: 14px; color: var(--muted); }
+.empty { text-align: center; color: var(--subtle); padding: 32px 16px; font-size: 15px; }
+.empty b { display: block; color: var(--ink); font-size: 16px; margin-bottom: 4px; }
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 8px; font-size: 15px; font-weight: 650; z-index: 200; width: max-content; max-width: calc(100vw - 32px); text-align: center; pointer-events: none; }
 
-.quick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.quick button { border: 1px solid var(--line); background: var(--surface); border-radius: 16px; padding: 18px 14px; text-align: left; display: flex; flex-direction: column; gap: 10px; }
-.quick button:hover { border-color: var(--line-2); }
-.quick b { font-size: 15px; }
-.quick span { font-size: 12px; color: var(--muted); }
-
-.empty { text-align: center; color: var(--subtle); padding: 36px 16px; font-size: 14px; }
-.empty b { display: block; color: var(--muted); font-size: 15px; margin-bottom: 4px; }
-
-.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 11px 18px; border-radius: 12px; font-size: 14px; font-weight: 700; z-index: 200; box-shadow: var(--shadow); animation: rise .2s ease; max-width: calc(100vw - 32px); text-align: center; }
-
-/* charts */
-.chart text { fill: var(--subtle); font-size: 11px; font-family: "Manrope", sans-serif; }
-.chart .gl { stroke: var(--line); }
-.chart .zero { stroke: var(--line-2); }
-.legend { display: flex; gap: 16px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.chart text { fill: var(--subtle); font-size: 12px; font-family: "Archivo", sans-serif; }
+.chart .gl { stroke: var(--line); } .chart .zero { stroke: var(--line-2); }
+.legend { display: flex; gap: 16px; font-size: 14px; color: var(--muted); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
-.tip { position: absolute; background: var(--ink); color: var(--bg); border-radius: 10px; padding: 8px 11px; font-size: 12px; font-weight: 700; pointer-events: none; transform: translate(-50%, -110%); white-space: nowrap; }
-
-.settings-sec { margin-bottom: 16px; }
+.tip { position: absolute; background: var(--ink); color: var(--bg); border-radius: 8px; padding: 8px 11px; font-size: 13px; font-weight: 600; pointer-events: none; transform: translate(-50%, -110%); white-space: nowrap; }
+.settings-sec { margin-bottom: 14px; }
 .tags { display: flex; flex-wrap: wrap; gap: 8px; }
-.tag { display: inline-flex; align-items: center; gap: 8px; background: var(--surface-2); border-radius: 10px; padding: 7px 8px 7px 12px; font-size: 13px; font-weight: 600; }
-.tag button { border: 0; background: transparent; color: var(--subtle); padding: 0 4px; font-size: 16px; line-height: 1; }
+.tag { display: inline-flex; align-items: center; gap: 8px; background: var(--surface-2); border-radius: 8px; padding: 7px 8px 7px 12px; font-size: 15px; }
+.tag button { border: 0; background: transparent; color: var(--subtle); padding: 0 6px; font-size: 18px; line-height: 1; }
 .tag.warn { background: var(--exp-soft); color: var(--exp); }
-.mono { font-family: ui-monospace, monospace; font-size: 12px; word-break: break-all; }
+.mono { font-family: ui-monospace, monospace; font-size: 13px; word-break: break-all; }
 
-/* ── Mobile ── */
+@media (max-width: 1080px) {
+  .ledger { grid-template-columns: 1fr 1fr; }
+  .ledger .col:nth-child(3) { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); }
+}
 @media (max-width: 860px) {
-  .app { display: block; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .app { display: block; padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
   .sidebar { display: none; }
-  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 4px; padding-top: calc(14px + env(safe-area-inset-top)); }
-  .topbar .brand { padding: 0; font-size: 20px; }
-  .content { padding: 10px 16px 110px; }
-  .keep2 { grid-template-columns: 1fr 1fr !important; }
-  .page-h { margin-bottom: 16px; align-items: center; }
-  .page-h h1 { font-size: 25px; }
-  .grid-2, .grid-3, .top-grid { grid-template-columns: 1fr; }
-  .stats3 { grid-template-columns: 1fr 1fr; }
-  .stats3 > :last-child { grid-column: 1 / -1; }
-  .hero { padding: 22px; border-radius: 20px; }
-  .hero-v { font-size: 38px; }
-  .card { padding: 16px; }
-  .stat { padding: 14px; }
-  .stat-v { font-size: 18px; }
-  .split .v { font-size: 16px; }
-  .bottomnav { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: var(--surface); border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); justify-content: space-around; }
-  .bottomnav button { flex: 1; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 700; color: var(--subtle); padding: 4px 0; }
-  .bottomnav button svg { width: 22px; height: 22px; }
-  .bottomnav button.on { color: var(--accent); }
-  .fab { display: grid; place-items: center; position: fixed; right: 18px; bottom: calc(84px + env(safe-area-inset-bottom)); width: 58px; height: 58px; border-radius: 20px; border: 0; background: var(--accent); color: var(--accent-ink); z-index: 70; box-shadow: 0 10px 28px -8px rgba(0,0,0,.45); }
-  .fab svg { width: 26px; height: 26px; }
-  .sheet-bg { align-items: flex-end; padding: 0; }
-  .sheet { max-width: none; border-radius: 22px 22px 0 0; max-height: 92vh; padding: 10px 18px calc(22px + env(safe-area-inset-bottom)); }
-  .grab { display: block; width: 40px; height: 5px; border-radius: 99px; background: var(--line-2); margin: 0 auto 12px; }
-  .feed-tools { flex-direction: column; align-items: stretch; }
-  .seg { display: flex; }
-  .seg button { flex: 1; padding: 8px 6px; }
-  .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
-  .mrow { padding: 12px 14px; }
-}
-.toast { pointer-events: none; }
-.note.loan { background: var(--loan-soft); color: var(--loan); }
-.quickbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-.qchip { flex: none; display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--surface); border-radius: 99px; padding: 9px 15px; font-size: 14px; font-weight: 700; white-space: nowrap; }
-.qchip:hover { border-color: var(--line-2); }
-.qchip.alt { color: var(--muted); background: transparent; }
-.now-grid { grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
-.prow .amt.num + .btn { margin-left: 2px; }
-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (max-width: 860px) {
-  .quickbar { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 14px; padding: 2px 16px; scrollbar-width: none; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: calc(12px + env(safe-area-inset-top)) 18px 4px; }
+  .topbar .brand { padding: 0; font-size: 21px; } .topbar .brand-mark { width: 26px; height: 26px; font-size: 17px; }
+  .topbar-r { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--subtle); }
+  .topbar-r .icon-btn { background: transparent; margin-right: -10px; } .topbar-r .icon-btn svg { width: 21px; height: 21px; }
+  .content { padding: 14px 18px 96px; }
+  .money { margin-bottom: 20px; } .money-l { font-size: 17px; } .money-v { font-size: clamp(50px, 16.5vw, 72px); margin-bottom: 14px; }
+  .band { height: 46px; }
+  .band-k { grid-template-columns: 1fr; gap: 0; margin-top: 8px; }
+  .band-k li { grid-template-columns: 16px 1fr auto; padding: 7px 0; } .band-k b { grid-column: 3; font-size: 17px; }
+  .quickbar { flex-wrap: nowrap; overflow-x: auto; margin: 0 -18px 20px; padding: 3px 18px; scrollbar-width: none; }
   .quickbar::-webkit-scrollbar { display: none; }
-  .now-grid { grid-template-columns: 1fr; }
+  .ledger { grid-template-columns: 1fr; } .col { padding: 18px; } .col + .col { border-left: 0; border-top: 1px solid var(--line); }
+  .ledger .col:nth-child(3) { grid-column: auto; }
+  .fixed, .fixed.ok { padding: 16px 18px; } .fixed-l { grid-template-columns: 1fr; gap: 8px; }
+  .fixed .card-h { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; } .fixed .card-h .sub { grid-row: 2; }
+  .chart[viewBox^="0 0 720"] text { font-size: 19px; }
+  .fix { grid-template-columns: 1fr auto; } .fix b, .fix-a { text-align: right; } .fix-a { margin-top: 0; }
+  .month-h { margin-top: 34px; } .month-h h2 { font-size: 25px; }
+  .flow { justify-content: space-between; gap: 10px 14px; } .flow b { font-size: 22px; } .flow span { font-size: 14px; }
+  .two { grid-template-columns: minmax(0, 1fr); gap: 30px; }
+  .page-h { align-items: center; margin-bottom: 18px; } h1 { font-size: 28px; }
+  .grid-2, .grid-3 { grid-template-columns: minmax(0, 1fr); } .keep2 { grid-template-columns: 1fr 1fr !important; }
+  .card { padding: 18px; }
+  .cut { grid-template-columns: 82px 1fr auto; gap: 10px; }
+  .bottomnav { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: var(--bg); border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
+  .bottomnav button { flex: 1; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; font-weight: 550; color: var(--subtle); padding: 5px 0; min-width: 0; }
+  .bottomnav button svg { width: 22px; height: 22px; }
+  .bottomnav button.on { color: var(--ink); font-weight: 700; }
+  .fab { display: grid; place-items: center; position: fixed; right: 18px; bottom: calc(80px + env(safe-area-inset-bottom)); width: 58px; height: 58px; border-radius: 99px; border: 0; background: var(--accent); color: var(--accent-ink); z-index: 70; box-shadow: 0 4px 16px rgba(0, 0, 0, .35); }
+  .fab svg { width: 27px; height: 27px; }
+  .sheet-bg { align-items: flex-end; padding: 0; }
+  .sheet { max-width: none; border-radius: 16px 16px 0 0; max-height: 92vh; padding: 10px 18px calc(20px + env(safe-area-inset-bottom)); }
+  .grab { display: block; width: 40px; height: 4px; border-radius: 99px; background: var(--line-2); margin: 0 auto 12px; }
+  .feed-tools { flex-direction: column; align-items: stretch; } .search { flex: none; }
+  .seg { display: flex; } .seg button { flex: 1; padding: 9px 5px; }
+  .toast { bottom: calc(86px + env(safe-area-inset-bottom)); }
 }
-
+@media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
 </style>
 <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
@@ -753,6 +787,10 @@ const fmtDate = date => {
   return `${parseInt(d)} ${months[parseInt(m)] || m} ${y}`;
 };
 const monthShort = p => ["", "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][Number(String(p).slice(5, 7))] || "";
+const monthName = (p, year) => {
+  const m = ["", "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"][Number(String(p).slice(5, 7))] || "";
+  return year ? `${m[0].toUpperCase()}${m.slice(1)} ${String(p).slice(0, 4)}` : m;
+};
 const periodLabel = p => {
   if (typeof p !== "string" || !p.includes("-")) return p || "—";
   const [y, m] = p.split("-");
@@ -877,6 +915,8 @@ function computeCardCycle(data) {
       cuotas,
       compras,
       nCuotas: cu.length,
+      plans: cu,
+      buys: co,
       total: toAmount(cuotas + compras)
     };
   };
@@ -884,9 +924,20 @@ function computeCardCycle(data) {
     prev = bill(prevP);
   const paid = (data.cardPayments || []).filter(x => x.kind === "pago" && x.date >= `${prevP}-${CARD_CUT_DAY}`).reduce((s, x) => s + num(x.amount), 0);
   const ints = (data.expenses || []).filter(e => e.method === CARD && /inter[eé]s/i.test(e.desc)).sort((a, b) => b.date.localeCompare(a.date));
+  const cuts = [next];
+  for (let i = 1; i < 36; i++) {
+    const b = bill(addMonths(nextP, i));
+    if (b.total <= 0) break;
+    cuts.push(b);
+  }
   return {
     next,
     prev,
+    cuts,
+    plans: next.plans.map(x => ({
+      ...x,
+      left: (x.cuotaOf - x.cuotaNum + 1) * x.cuotaValue
+    })).sort((a, b) => b.left - a.left),
     // El banco mueve de corte algunas compras del 19 y 20: si pagaste casi todo, se da por pagado
     pending: paid >= prev.total * 0.8 ? 0 : toAmount(prev.total - paid),
     interest: ints[0] && getPeriod(ints[0].date) === prevP ? ints[0].amount : 0
@@ -905,7 +956,7 @@ function frequentItems(data) {
   const skip = (data.fixed || []).map(f => normDesc(f.name));
   const g = {};
   (data.expenses || []).filter(e => e.date >= from && e.paidWith === "Mío" && e.desc && !["Viaje", "Deudas e intereses"].includes(e.category)).forEach(e => {
-    const k = normDesc(e.desc);
+    const k = normDesc(e.desc.replace(/\(.*?\)/g, " "));
     if (k && !skip.some(x => k.includes(x))) (g[k] = g[k] || []).push(e);
   });
   return Object.entries(g).filter(([, l]) => l.length >= 3).sort((a, b) => b[1].length - a[1].length).slice(0, 6).map(([key, l]) => {
@@ -1026,6 +1077,7 @@ const ICONS = {
   left: "M15 18l-6-6 6-6",
   right: "M9 18l6-6-6-6",
   x: "M18 6 6 18M6 6l12 12",
+  card: "M3 6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5zM3 10h18M7 15h4",
   search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35",
   edit: "M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z",
   check: "M20 6 9 17l-5-5",
@@ -2747,7 +2799,7 @@ function QuickBar({
   }, CAT_EMOJI[i.category] || "🧾"), i.desc)), /*#__PURE__*/React.createElement("button", {
     className: "qchip alt",
     onClick: onExpense
-  }, "+ Otro gasto"), onCollect && /*#__PURE__*/React.createElement("button", {
+  }, "Otro gasto"), onCollect && /*#__PURE__*/React.createElement("button", {
     className: "qchip alt",
     onClick: onCollect
   }, "Me pagaron"));
@@ -2846,96 +2898,88 @@ function FixedForm({
 }
 function AccountsCard({
   accounts,
+  total,
   unassigned,
   onMove,
   onReconcile
 }) {
-  return /*#__PURE__*/React.createElement("div", {
-    className: "card"
+  return /*#__PURE__*/React.createElement("section", {
+    className: "col"
   }, /*#__PURE__*/React.createElement("div", {
     className: "card-h"
-  }, /*#__PURE__*/React.createElement("h3", null, "Mis cuentas"), /*#__PURE__*/React.createElement("button", {
+  }, /*#__PURE__*/React.createElement("h2", null, "Cuentas"), accounts && /*#__PURE__*/React.createElement("span", {
+    className: "num strong"
+  }, fmt(total))), !accounts ? /*#__PURE__*/React.createElement("p", {
+    className: "hint"
+  }, "Escribe tus saldos en ", /*#__PURE__*/React.createElement("button", {
     className: "link",
     onClick: onReconcile
-  }, "Cuadrar")), !accounts ? /*#__PURE__*/React.createElement(Empty, {
-    text: "Escribe tus saldos en Ajustes → Cuadre de cuentas y aquí verás cuánto hay en cada una."
-  }) : /*#__PURE__*/React.createElement(React.Fragment, null, accounts.map(([a, v]) => /*#__PURE__*/React.createElement("div", {
-    className: "prow",
+  }, "Cuadre de cuentas"), " y aquí verás cuánto hay en cada una.") : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "lines"
+  }, accounts.map(([a, v]) => /*#__PURE__*/React.createElement("div", {
+    className: "line" + (Math.abs(v) < 1 ? " zero" : ""),
     key: a
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "who"
-  }, /*#__PURE__*/React.createElement("b", null, a)), /*#__PURE__*/React.createElement("div", {
-    className: "amt num" + (v < -0.5 ? " tone-exp" : "")
-  }, fmt(v)))), Math.abs(unassigned) >= 100 && /*#__PURE__*/React.createElement("div", {
-    className: "note loan",
-    style: {
-      marginTop: 8
-    }
-  }, "Hay ", unassigned < 0 ? "−" : "", fmt(Math.abs(unassigned)), " sin cuenta. Abre ese movimiento y elige la cuenta, o usa Cuadrar."), /*#__PURE__*/React.createElement("button", {
+  }, /*#__PURE__*/React.createElement("span", null, a), /*#__PURE__*/React.createElement("b", {
+    className: "num" + (v < -0.5 ? " tone-exp" : "")
+  }, fmt(v))))), Math.abs(unassigned) >= 100 && /*#__PURE__*/React.createElement("p", {
+    className: "note loan"
+  }, "Hay ", unassigned < 0 ? "−" : "", fmt(Math.abs(unassigned)), " sin cuenta. Abre ese movimiento y elige la cuenta, o usa Cuadrar."), /*#__PURE__*/React.createElement("div", {
+    className: "col-foot"
+  }, /*#__PURE__*/React.createElement("button", {
     className: "btn",
-    style: {
-      marginTop: 12
-    },
     onClick: onMove
-  }, "Mover entre cuentas")));
+  }, "Mover entre cuentas"), /*#__PURE__*/React.createElement("button", {
+    className: "link",
+    onClick: onReconcile
+  }, "Cuadrar"))));
 }
 function NextPaymentCard({
   cycle,
-  myMoney,
-  onPay
+  cardDebt,
+  onPay,
+  onOpen
 }) {
   const {
     next,
     pending
   } = cycle;
-  const free = myMoney - next.total - pending;
-  return /*#__PURE__*/React.createElement("div", {
-    className: "card"
+  return /*#__PURE__*/React.createElement("section", {
+    className: "col"
   }, /*#__PURE__*/React.createElement("div", {
     className: "card-h"
-  }, /*#__PURE__*/React.createElement("h3", null, "Próximo pago de la tarjeta"), /*#__PURE__*/React.createElement("span", {
+  }, /*#__PURE__*/React.createElement("h2", null, "Tarjeta"), /*#__PURE__*/React.createElement("span", {
     className: "sub"
-  }, "corte 20 ", monthShort(next.period))), pending > 0 && /*#__PURE__*/React.createElement("div", {
-    className: "note card",
-    style: {
-      marginBottom: 12,
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "center",
-      gap: 10
-    }
-  }, /*#__PURE__*/React.createElement("span", null, "Por pagar ya, del corte del 20 ", monthShort(cycle.prev.period), ": ", /*#__PURE__*/React.createElement("b", {
+  }, "corta el 20 de ", monthShort(next.period))), pending > 0 && /*#__PURE__*/React.createElement("p", {
+    className: "note card"
+  }, "Falta pagar ", /*#__PURE__*/React.createElement("b", {
     className: "num"
-  }, fmt(pending))), /*#__PURE__*/React.createElement("button", {
+  }, fmt(pending)), " del corte del 20 de ", monthShort(cycle.prev.period), "."), /*#__PURE__*/React.createElement("div", {
+    className: "lines"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "line"
+  }, /*#__PURE__*/React.createElement("span", null, "Cuotas"), /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(next.cuotas))), /*#__PURE__*/React.createElement("div", {
+    className: "line"
+  }, /*#__PURE__*/React.createElement("span", null, "Compras desde el corte"), /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(next.compras))), /*#__PURE__*/React.createElement("div", {
+    className: "line sum"
+  }, /*#__PURE__*/React.createElement("span", null, "Próximo pago"), /*#__PURE__*/React.createElement("b", {
+    className: "num tone-card"
+  }, fmt(next.total))), /*#__PURE__*/React.createElement("div", {
+    className: "line"
+  }, /*#__PURE__*/React.createElement("span", null, "Debes en total"), /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(cardDebt)))), /*#__PURE__*/React.createElement("div", {
+    className: "col-foot"
+  }, /*#__PURE__*/React.createElement("button", {
     className: "btn",
     onClick: onPay
-  }, "Pagar")), /*#__PURE__*/React.createElement("div", {
-    className: "stat-v num tone-card",
-    style: {
-      fontSize: 26,
-      marginBottom: 10
-    }
-  }, fmt(next.total)), /*#__PURE__*/React.createElement("div", {
-    className: "prow"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "who"
-  }, /*#__PURE__*/React.createElement("b", null, "Cuotas"), /*#__PURE__*/React.createElement("span", null, next.nCuotas === 1 ? "1 compra" : `${next.nCuotas} compras`)), /*#__PURE__*/React.createElement("div", {
-    className: "amt num"
-  }, fmt(next.cuotas))), /*#__PURE__*/React.createElement("div", {
-    className: "prow"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "who"
-  }, /*#__PURE__*/React.createElement("b", null, "Compras a una cuota"), /*#__PURE__*/React.createElement("span", null, "desde el corte pasado")), /*#__PURE__*/React.createElement("div", {
-    className: "amt num"
-  }, fmt(next.compras))), /*#__PURE__*/React.createElement("div", {
-    className: "prow"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "who"
-  }, /*#__PURE__*/React.createElement("b", null, free >= 0 ? "Te queda libre" : "Te falta"), /*#__PURE__*/React.createElement("span", null, "de tu dinero, si apartas ese pago")), /*#__PURE__*/React.createElement("div", {
-    className: "amt num " + (free >= 0 ? "tone-inc" : "tone-exp")
-  }, fmt(Math.abs(free)))), /*#__PURE__*/React.createElement("div", {
-    className: "hint"
-  }, "Aproximado: el banco le suma los intereses", cycle.interest ? ` (en el último corte, ${fmt(cycle.interest)})` : "", "."));
+  }, "Pagar tarjeta"), /*#__PURE__*/React.createElement("button", {
+    className: "link",
+    onClick: onOpen
+  }, "Ver tarjeta")));
 }
 function FixedCard({
   items,
@@ -2945,42 +2989,31 @@ function FixedCard({
   const day = Number(today().slice(8, 10));
   const pend = items.filter(i => !i.done),
     done = items.length - pend.length;
-  const when = d => d === day ? "es hoy" : d > day ? d - day === 1 ? "mañana" : `en ${d - day} días` : `era el ${d}`;
-  return /*#__PURE__*/React.createElement("div", {
-    className: "card"
+  const when = d => d === day ? "es hoy" : d > day ? d - day === 1 ? "es mañana" : `en ${d - day} días` : `era el ${d}`;
+  return /*#__PURE__*/React.createElement("section", {
+    className: "fixed" + (pend.length ? "" : " ok")
   }, /*#__PURE__*/React.createElement("div", {
     className: "card-h"
-  }, /*#__PURE__*/React.createElement("h3", null, "Pagos fijos de ", monthShort(getPeriod(today()))), /*#__PURE__*/React.createElement("button", {
+  }, /*#__PURE__*/React.createElement("h2", null, "Pagos fijos de ", monthName(getPeriod(today()))), /*#__PURE__*/React.createElement("span", {
+    className: "sub"
+  }, pend.length === 0 ? "todos pagados" : `${done} de ${items.length} pagados`), /*#__PURE__*/React.createElement("button", {
     className: "link",
     onClick: onManage
-  }, "Editar")), /*#__PURE__*/React.createElement("div", {
-    className: "hint",
-    style: {
-      margin: "-8px 0 10px"
-    }
-  }, done, " de ", items.length, " pagados", pend.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, " · faltan ", /*#__PURE__*/React.createElement("b", {
-    className: "num"
-  }, fmt(pend.reduce((s, i) => s + i.amount, 0))))), pend.length === 0 && /*#__PURE__*/React.createElement("div", {
-    className: "note inc"
-  }, "Todo al día este mes ✓"), pend.map(i => /*#__PURE__*/React.createElement("div", {
-    className: "prow",
-    key: i.id
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "micon",
-    style: {
-      background: "var(--surface-2)",
-      width: 34,
-      height: 34,
-      fontSize: 15
-    }
-  }, CAT_EMOJI[i.category] || "🧾"), /*#__PURE__*/React.createElement("div", {
-    className: "who"
-  }, /*#__PURE__*/React.createElement("b", null, i.name), /*#__PURE__*/React.createElement("span", {
-    className: "num"
-  }, fmt(i.amount), " · ", when(i.day))), /*#__PURE__*/React.createElement("button", {
-    className: "btn",
+  }, "Editar")), pend.length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "fixed-l"
+  }, pend.map(i => /*#__PURE__*/React.createElement("button", {
+    className: "fix" + (i.day < day ? " late" : ""),
+    key: i.id,
     onClick: () => onRegister(i)
-  }, "Registrar"))));
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "fix-n"
+  }, i.name), /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(i.amount)), /*#__PURE__*/React.createElement("span", {
+    className: "fix-d"
+  }, when(i.day)), /*#__PURE__*/React.createElement("span", {
+    className: "fix-a"
+  }, "Registrar")))));
 }
 function FixedSettings({
   fixed,
@@ -3028,7 +3061,7 @@ function buildMovements(data) {
     sign: 1,
     title: i.note || i.source,
     icon: SRC_EMOJI[i.source] || "💵",
-    meta: [i.source, i.owner !== "Mío" ? `custodia de ${i.owner}` : null, i.cuenta || i.method].filter(Boolean).join(" · "),
+    meta: [i.source, i.owner !== "Mío" ? `custodia de ${i.owner}` : null, i.cuenta || i.method].filter(Boolean).join(", "),
     tone: i.owner === "Mío" ? "inc" : "cust",
     text: `${i.note} ${i.source} ${i.owner} ${i.method} ${i.cuenta || ""}`
   }));
@@ -3043,7 +3076,7 @@ function buildMovements(data) {
       sign: -1,
       title: e.desc || e.category,
       icon: CAT_EMOJI[e.category] || "🧾",
-      meta: [e.category, cc ? safeCuotas(e.cuotas) > 1 ? `Tarjeta · ${safeCuotas(e.cuotas)} cuotas` : "Tarjeta crédito" : e.cuenta || e.method, e.paidWith && e.paidWith !== "Mío" ? `con dinero de ${e.paidWith}` : null].filter(Boolean).join(" · "),
+      meta: [e.category, cc ? safeCuotas(e.cuotas) > 1 ? `tarjeta a ${safeCuotas(e.cuotas)} cuotas` : "tarjeta" : e.cuenta || e.method, e.paidWith && e.paidWith !== "Mío" ? `con dinero de ${e.paidWith}` : null].filter(Boolean).join(", "),
       sub: cc && safeCuotas(e.cuotas) > 1 ? `${fmt(cuotaAmount(e))}/mes` : null,
       tone: cc ? "card" : "exp",
       text: `${e.desc} ${e.category} ${e.method} ${e.paidWith} ${e.cuenta || ""}`
@@ -3071,7 +3104,7 @@ function buildMovements(data) {
     sign: 0,
     title: p.kind === "devolucion" ? p.note || "Devolución en tarjeta" : p.note || "Pago de tarjeta",
     icon: "💳",
-    meta: p.kind === "devolucion" ? "Baja la deuda de la tarjeta" : `Pago de tarjeta${p.cuenta ? ` · ${p.cuenta}` : ""}${p.paidWith && p.paidWith !== "Mío" ? ` · con dinero de ${p.paidWith}` : ""}`,
+    meta: p.kind === "devolucion" ? "Baja la deuda de la tarjeta" : `Pago de tarjeta${p.cuenta ? ` desde ${p.cuenta}` : ""}${p.paidWith && p.paidWith !== "Mío" ? `, con dinero de ${p.paidWith}` : ""}`,
     tone: "card",
     text: `pago tarjeta ${p.note} ${p.paidWith}`
   }));
@@ -3097,7 +3130,7 @@ function buildMovements(data) {
     sign: 0,
     title: a.note || "Ajuste de cuadre",
     icon: "⚖️",
-    meta: `Ajuste ${a.amount >= 0 ? "+" : "−"} · ${a.account === "Mío" ? a.cuenta || "Mi dinero" : a.account === "Tarjeta" ? "deuda tarjeta" : a.account}`,
+    meta: `Ajuste ${a.amount >= 0 ? "+" : "−"} en ${a.account === "Mío" ? a.cuenta || "tu plata" : a.account === "Tarjeta" ? "la tarjeta" : a.account}`,
     tone: "loan",
     text: `ajuste ${a.note} ${a.account}`
   }));
@@ -3110,7 +3143,8 @@ const dayLabel = d => {
 };
 function MovementRow({
   m,
-  onOpen
+  onOpen,
+  showDate
 }) {
   const bg = {
     inc: "var(--inc-soft)",
@@ -3148,7 +3182,7 @@ function MovementRow({
     style: {
       color: m.sign > 0 ? col : m.sign < 0 ? "var(--ink)" : col
     }
-  }, m.sign > 0 ? "+" : m.sign < 0 ? "−" : "", fmt(m.amount)), m.sub && /*#__PURE__*/React.createElement("span", null, m.sub)));
+  }, m.sign > 0 ? "+" : m.sign < 0 ? "−" : "", fmt(m.amount)), showDate ? /*#__PURE__*/React.createElement("span", null, dayLabel(m.date)) : m.sub && /*#__PURE__*/React.createElement("span", null, m.sub)));
 }
 function MovementsView({
   data,
@@ -3175,9 +3209,7 @@ function MovementsView({
   });
   return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     className: "page-h"
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "eyebrow"
-  }, query ? "Buscando en todo" : allMonths ? "Todos los meses" : "Movimientos"), /*#__PURE__*/React.createElement("h1", null, query || allMonths ? "Movimientos" : periodLabel(period))), !query && !allMonths && /*#__PURE__*/React.createElement(MonthStepper, {
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h1", null, "Movimientos")), !query && !allMonths && /*#__PURE__*/React.createElement(MonthStepper, {
     periods: periods,
     value: period,
     onChange: setPeriod
@@ -3242,9 +3274,7 @@ function LoansView({
   const pendingOwed = data.loans.filter(l => l.type === "Me prestaron" && l.status === "Pendiente").reduce((s, l) => s + loanRemaining(l), 0);
   return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     className: "page-h"
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "eyebrow"
-  }, "Préstamos"), /*#__PURE__*/React.createElement("h1", null, "Quién debe qué")), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h1", null, "Préstamos")), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: 8
@@ -3564,9 +3594,7 @@ function TrendsView({
   const trends = allTrends.filter(t => t.period <= currentPeriod);
   if (trends.length === 0) return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     className: "page-h"
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "eyebrow"
-  }, "Tendencias"), /*#__PURE__*/React.createElement("h1", null, "Tu dinero en el tiempo"))), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h1", null, "Tendencias"))), /*#__PURE__*/React.createElement("div", {
     className: "card"
   }, /*#__PURE__*/React.createElement(Empty, {
     title: "Aún no hay datos",
@@ -3580,9 +3608,7 @@ function TrendsView({
   const cardRows = recent.filter(r => r.period >= "2026-03" || r.compraTarjeta || r.pagoTarjeta);
   return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     className: "page-h"
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "eyebrow"
-  }, "Tendencias"), /*#__PURE__*/React.createElement("h1", null, "Tu dinero en el tiempo"))), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h1", null, "Tendencias"))), /*#__PURE__*/React.createElement("div", {
     className: "grid",
     style: {
       gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
@@ -3608,7 +3634,7 @@ function TrendsView({
     className: "stat"
   }, /*#__PURE__*/React.createElement("div", {
     className: "stat-l"
-  }, "Salida promedio / mes"), /*#__PURE__*/React.createElement("div", {
+  }, "Sale al mes en promedio"), /*#__PURE__*/React.createElement("div", {
     className: "stat-v num"
   }, fmt(avgOut))), /*#__PURE__*/React.createElement("div", {
     className: "stat"
@@ -4021,9 +4047,7 @@ function SettingsView({
   };
   return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     className: "page-h"
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "eyebrow"
-  }, "Ajustes"), /*#__PURE__*/React.createElement("h1", null, "Configuración"))), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h1", null, "Ajustes"))), /*#__PURE__*/React.createElement("div", {
     className: "grid grid-2",
     style: {
       alignItems: "start"
@@ -4208,7 +4232,244 @@ function SettingsView({
   }, "No")))))));
 }
 
-// ═══════════ DASHBOARD ═══════════
+// ═══════════ INICIO Y TARJETA ═══════════
+// Toda la plata que hay en las manos, repartida: libre, próximo pago de la tarjeta y lo que es de otros (rayado)
+function moneySplit(stats) {
+  const next = stats.cycle ? stats.cycle.next.total + stats.cycle.pending : 0;
+  const mine = Math.max(0, stats.myMoney);
+  const forCard = Math.min(mine, next);
+  const others = Object.entries(stats.custodyByPerson || {}).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]);
+  return {
+    next,
+    free: stats.myMoney - next,
+    parts: [{
+      k: "free",
+      label: "Libre",
+      value: mine - forCard,
+      cls: "b-free"
+    }, {
+      k: "card",
+      label: "Próximo pago de la tarjeta",
+      value: forCard,
+      cls: "b-card"
+    }, ...others.map(([p, v], i) => ({
+      k: p,
+      label: `De ${p}`,
+      value: v,
+      cls: i % 2 ? "b-other b-alt" : "b-other"
+    }))].filter(x => x.value >= 1)
+  };
+}
+function MoneyBand({
+  stats,
+  onCard
+}) {
+  const {
+    next,
+    free,
+    parts
+  } = moneySplit(stats);
+  return /*#__PURE__*/React.createElement("section", {
+    className: "money",
+    "aria-label": "Tu plata"
+  }, /*#__PURE__*/React.createElement("h1", {
+    className: "money-l"
+  }, "Tu plata"), /*#__PURE__*/React.createElement("div", {
+    className: "money-v num"
+  }, fmt(stats.myMoney)), parts.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "band",
+    "aria-hidden": "true"
+  }, parts.map(x => /*#__PURE__*/React.createElement("span", {
+    key: x.k,
+    className: x.cls,
+    style: {
+      flexGrow: x.value
+    }
+  }))), /*#__PURE__*/React.createElement("ul", {
+    className: "band-k"
+  }, parts.map(x => /*#__PURE__*/React.createElement("li", {
+    key: x.k,
+    className: x.cls
+  }, /*#__PURE__*/React.createElement("i", {
+    className: "swatch",
+    "aria-hidden": "true"
+  }), x.k === "card" ? /*#__PURE__*/React.createElement("button", {
+    className: "plain",
+    onClick: onCard
+  }, x.label) : /*#__PURE__*/React.createElement("span", null, x.label), /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(x.value)))))), free < 0 && /*#__PURE__*/React.createElement("p", {
+    className: "note exp"
+  }, "Te faltan ", /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(-free)), " para el próximo pago de la tarjeta, que va en ", fmt(next), "."));
+}
+function DebtorsCard({
+  loans,
+  lent,
+  owed,
+  onCollect,
+  onOpen
+}) {
+  const they = loans.filter(([, v]) => v.theyOwe > 0).sort((a, b) => b[1].theyOwe - a[1].theyOwe);
+  const me = loans.filter(([, v]) => v.iOwe > 0);
+  return /*#__PURE__*/React.createElement("section", {
+    className: "col"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "card-h"
+  }, /*#__PURE__*/React.createElement("h2", null, "Te deben"), /*#__PURE__*/React.createElement("span", {
+    className: "num strong"
+  }, fmt(lent))), they.length === 0 && /*#__PURE__*/React.createElement("p", {
+    className: "hint"
+  }, "Nadie te debe."), /*#__PURE__*/React.createElement("div", {
+    className: "lines"
+  }, they.map(([p, v]) => /*#__PURE__*/React.createElement("div", {
+    className: "line act",
+    key: p
+  }, /*#__PURE__*/React.createElement("span", null, p), /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(v.theyOwe)), /*#__PURE__*/React.createElement("button", {
+    className: "btn small",
+    "aria-label": `Registrar pago de ${p}`,
+    onClick: () => onCollect(p)
+  }, "Me pagó"))), me.map(([p, v]) => /*#__PURE__*/React.createElement("div", {
+    className: "line",
+    key: "yo" + p
+  }, /*#__PURE__*/React.createElement("span", null, "Le debes a ", p), /*#__PURE__*/React.createElement("b", {
+    className: "num tone-exp"
+  }, fmt(v.iOwe))))), /*#__PURE__*/React.createElement("div", {
+    className: "col-foot"
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "link",
+    onClick: onOpen
+  }, "Ver préstamos")));
+}
+function CardView({
+  data,
+  stats,
+  onPay,
+  onOpen
+}) {
+  const c = stats.cycle;
+  const max = Math.max(1, ...c.cuts.map(x => x.total));
+  const ids = new Set(c.next.buys.map(b => b.id));
+  const moves = useMemo(() => buildMovements(data), [data]);
+  const buys = moves.filter(m => m.kind === "expense" && ids.has(m.id));
+  const lent = c.next.buys.filter(b => b.person);
+  const pays = moves.filter(m => m.kind === "cardpay").slice(0, 6);
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "page-h"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h1", null, "Tarjeta"), /*#__PURE__*/React.createElement("div", {
+    className: "big num tone-card"
+  }, fmt(stats.cardDebt)), /*#__PURE__*/React.createElement("p", {
+    className: "hint"
+  }, "Lo que debes hoy, contando las cuotas que faltan.")), /*#__PURE__*/React.createElement("button", {
+    className: "btn btn-primary",
+    onClick: onPay
+  }, "Pagar tarjeta")), c.pending > 0 && /*#__PURE__*/React.createElement("p", {
+    className: "note card"
+  }, "Falta pagar ", /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(c.pending)), " del corte del 20 de ", monthShort(c.prev.period), "."), /*#__PURE__*/React.createElement("div", {
+    className: "two"
+  }, /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
+    className: "card-h"
+  }, /*#__PURE__*/React.createElement("h2", null, "Lo que te va a cobrar"), /*#__PURE__*/React.createElement(Legend, {
+    items: [["Cuotas", "var(--b-card)"], ["Compras", "var(--exp)"]]
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "cuts"
+  }, c.cuts.map((x, i) => /*#__PURE__*/React.createElement("div", {
+    className: "cut" + (i === 0 ? " now" : ""),
+    key: x.period
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "cut-m"
+  }, monthName(x.period)), /*#__PURE__*/React.createElement("span", {
+    className: "cut-b",
+    "aria-hidden": "true"
+  }, /*#__PURE__*/React.createElement("i", {
+    style: {
+      width: `${x.cuotas / max * 100}%`
+    }
+  }), /*#__PURE__*/React.createElement("i", {
+    className: "buy",
+    style: {
+      width: `${x.compras / max * 100}%`
+    }
+  })), /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(x.total))))), /*#__PURE__*/React.createElement("p", {
+    className: "hint"
+  }, "Con lo que has comprado hasta hoy, en cada corte del 20. Lo que compres se suma, y el banco agrega los intereses", c.interest ? ` (en el último corte fueron ${fmt(c.interest)})` : "", ".")), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
+    className: "card-h"
+  }, /*#__PURE__*/React.createElement("h2", null, "Compras a cuotas")), c.plans.length === 0 && /*#__PURE__*/React.createElement("p", {
+    className: "hint"
+  }, "No tienes compras a cuotas pendientes."), c.plans.map(x => /*#__PURE__*/React.createElement("button", {
+    className: "plan",
+    key: x.id,
+    onClick: () => onOpen({
+      kind: "expense",
+      raw: data.expenses.find(e => e.id === x.id)
+    })
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "plan-t"
+  }, /*#__PURE__*/React.createElement("b", null, x.desc), /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(x.cuotaValue), " al mes")), /*#__PURE__*/React.createElement("span", {
+    className: "steps",
+    "aria-hidden": "true"
+  }, Array.from({
+    length: Math.min(x.cuotaOf, 36)
+  }, (_, i) => /*#__PURE__*/React.createElement("i", {
+    key: i,
+    className: i < x.cuotaNum - 1 ? "on" : ""
+  }))), /*#__PURE__*/React.createElement("span", {
+    className: "plan-s num"
+  }, "Pagaste ", x.cuotaNum - 1, " de ", x.cuotaOf, ". Faltan ", fmt(x.left), "."))))), /*#__PURE__*/React.createElement("div", {
+    className: "two"
+  }, /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
+    className: "card-h"
+  }, /*#__PURE__*/React.createElement("h2", null, "Compras del corte que viene"), /*#__PURE__*/React.createElement("span", {
+    className: "num strong"
+  }, fmt(c.next.compras))), /*#__PURE__*/React.createElement("div", {
+    className: "list"
+  }, buys.length + lent.length === 0 && /*#__PURE__*/React.createElement(Empty, {
+    text: "Todavía no hay compras a una cuota en este corte."
+  }), buys.map(m => /*#__PURE__*/React.createElement(MovementRow, {
+    key: m.id,
+    m: m,
+    onOpen: onOpen,
+    showDate: true
+  })), lent.map(l => /*#__PURE__*/React.createElement("div", {
+    className: "mrow",
+    key: l.id
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "micon",
+    style: {
+      background: "var(--loan-soft)"
+    }
+  }, "⇄"), /*#__PURE__*/React.createElement("span", {
+    className: "mmain"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "mtitle"
+  }, l.reason || "Préstamo"), /*#__PURE__*/React.createElement("div", {
+    className: "mmeta"
+  }, "Te lo debe ", l.person)), /*#__PURE__*/React.createElement("span", {
+    className: "mamt"
+  }, /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(l.amount))))))), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
+    className: "card-h"
+  }, /*#__PURE__*/React.createElement("h2", null, "Pagos")), /*#__PURE__*/React.createElement("div", {
+    className: "list"
+  }, pays.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
+    text: "Aún no registras pagos."
+  }) : pays.map(m => /*#__PURE__*/React.createElement(MovementRow, {
+    key: m.id,
+    m: m,
+    onOpen: onOpen,
+    showDate: true
+  }))))));
+}
 function Dashboard({
   data,
   stats,
@@ -4237,266 +4498,99 @@ function Dashboard({
   const ratio = m.ingresos > 0 ? Math.min(100, m.salidas / m.ingresos * 100) : m.salidas > 0 ? 100 : 0;
   const cats = Object.entries(stats.byCategory || {}).filter(([, v]) => v.total > 0).sort((a, b) => b[1].total - a[1].total);
   const srcs = Object.entries(stats.bySource || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
-  const loans = Object.entries(stats.loansByPerson || {});
-  const custody = Object.entries(stats.custodyByPerson || {}).filter(([, v]) => v !== 0);
-  const recent = useMemo(() => buildMovements(data).slice(0, 6), [data]);
-  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "page-h"
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "eyebrow"
-  }, "Resumen"), /*#__PURE__*/React.createElement("h1", null, "Tu plata hoy")), /*#__PURE__*/React.createElement(MonthStepper, {
-    periods: periods,
-    value: period,
-    onChange: setPeriod
-  })), /*#__PURE__*/React.createElement(QuickBar, {
+  const [allCats, setAllCats] = useState(false);
+  const shown = allCats ? cats : cats.slice(0, 6);
+  const top = cats.length ? cats[0][1].total : 0;
+  const recent = useMemo(() => buildMovements(data).slice(0, 7), [data]);
+  const accs = stats.accounts ? Object.entries(stats.accounts).filter(([a, v]) => (data.accounts || []).includes(a) || Math.abs(v) >= 1) : null;
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(MoneyBand, {
+    stats: stats,
+    onCard: () => goto("card")
+  }), /*#__PURE__*/React.createElement(QuickBar, {
     items: quick,
     onItem: onQuick,
     onExpense: onExpense,
     onCollect: stats.lentPending > 0 ? () => onCollect("") : null
   }), /*#__PURE__*/React.createElement("div", {
-    className: "grid top-grid",
-    style: {
-      marginBottom: 16
-    }
-  }, /*#__PURE__*/React.createElement("section", {
-    className: "hero"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "hero-l"
-  }, "Mi dinero"), /*#__PURE__*/React.createElement("div", {
-    className: "hero-v num"
-  }, fmt(stats.myMoney)), /*#__PURE__*/React.createElement("div", {
-    className: "hero-sub"
-  }, /*#__PURE__*/React.createElement("div", null, "En custodia", /*#__PURE__*/React.createElement("b", {
-    className: "num"
-  }, fmt(stats.custody))), /*#__PURE__*/React.createElement("div", null, "Total en mis manos", /*#__PURE__*/React.createElement("b", {
-    className: "num"
-  }, fmt(stats.total))))), /*#__PURE__*/React.createElement("div", {
-    className: "card"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "card-h"
-  }, /*#__PURE__*/React.createElement("h3", null, periodLabel(period)), /*#__PURE__*/React.createElement("span", {
-    className: "sub"
-  }, "tu plata real")), /*#__PURE__*/React.createElement("div", {
-    className: "split"
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "k"
-  }, "Entró"), /*#__PURE__*/React.createElement("div", {
-    className: "v num tone-inc"
-  }, fmt(m.ingresos))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "k"
-  }, "Salió"), /*#__PURE__*/React.createElement("div", {
-    className: "v num tone-exp"
-  }, fmt(m.salidas))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "k"
-  }, "Balance"), /*#__PURE__*/React.createElement("div", {
-    className: "v num " + (m.balance >= 0 ? "tone-inc" : "tone-exp")
-  }, fmt(m.balance)))), /*#__PURE__*/React.createElement("div", {
-    className: "ratio"
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      width: `${ratio}%`
-    }
-  })), /*#__PURE__*/React.createElement("div", {
-    className: "hint"
-  }, "Salió = gastos con tu plata ", fmt(m.gastos), " + pagos a la tarjeta ", fmt(m.pagoTarjeta), ". ", m.ingresos > 0 ? `Usaste el ${Math.round(m.salidas / m.ingresos * 100)}% de lo que entró.` : m.salidas > 0 ? "Aún no registras ingresos este mes." : "", " Las compras con tarjeta se ven abajo, en la tarjeta."))), /*#__PURE__*/React.createElement("div", {
-    className: "grid grid-3 stats3",
-    style: {
-      marginBottom: 16
-    }
-  }, /*#__PURE__*/React.createElement("button", {
-    className: "stat",
-    style: {
-      textAlign: "left",
-      cursor: "pointer"
-    },
-    onClick: () => goto("loans")
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "stat-l"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "sw bg-loan"
-  }), "Me deben"), /*#__PURE__*/React.createElement("div", {
-    className: "stat-v num tone-loan"
-  }, fmt(stats.lentPending))), /*#__PURE__*/React.createElement("button", {
-    className: "stat",
-    style: {
-      textAlign: "left",
-      cursor: "pointer"
-    },
-    onClick: () => goto("loans")
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "stat-l"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "sw bg-exp"
-  }), "Yo debo"), /*#__PURE__*/React.createElement("div", {
-    className: "stat-v num tone-exp"
-  }, fmt(stats.owedPending))), /*#__PURE__*/React.createElement("button", {
-    className: "stat",
-    style: {
-      textAlign: "left",
-      cursor: "pointer"
-    },
-    onClick: onCardPay
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "stat-l"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "sw bg-card"
-  }), "Deuda tarjeta"), /*#__PURE__*/React.createElement("div", {
-    className: "stat-v num tone-card"
-  }, fmt(stats.cardDebt)))), /*#__PURE__*/React.createElement("div", {
-    className: "grid now-grid",
-    style: {
-      marginBottom: 16
-    }
+    className: "ledger"
   }, /*#__PURE__*/React.createElement(AccountsCard, {
-    accounts: stats.accounts ? Object.entries(stats.accounts).filter(([a, v]) => (data.accounts || []).includes(a) || Math.abs(v) >= 1) : null,
+    accounts: accs,
+    total: stats.total,
     unassigned: stats.accounts ? stats.total - Object.values(stats.accounts).reduce((s, v) => s + v, 0) : 0,
     onMove: onMove,
     onReconcile: () => goto("settings")
   }), stats.cycle && /*#__PURE__*/React.createElement(NextPaymentCard, {
     cycle: stats.cycle,
-    myMoney: stats.myMoney,
-    onPay: onCardPay
-  }), fixed.length > 0 && /*#__PURE__*/React.createElement(FixedCard, {
+    cardDebt: stats.cardDebt,
+    onPay: onCardPay,
+    onOpen: () => goto("card")
+  }), /*#__PURE__*/React.createElement(DebtorsCard, {
+    loans: Object.entries(stats.loansByPerson || {}),
+    lent: stats.lentPending,
+    owed: stats.owedPending,
+    onCollect: onCollect,
+    onOpen: () => goto("loans")
+  })), fixed.length > 0 && /*#__PURE__*/React.createElement(FixedCard, {
     items: fixed,
     onRegister: onFixed,
     onManage: () => goto("settings")
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "month-h"
+  }, /*#__PURE__*/React.createElement("h2", null, "Tu mes"), /*#__PURE__*/React.createElement(MonthStepper, {
+    periods: periods,
+    value: period,
+    onChange: setPeriod
   })), /*#__PURE__*/React.createElement("div", {
-    className: "grid grid-2",
-    style: {
-      marginBottom: 16
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "card"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "card-h"
-  }, /*#__PURE__*/React.createElement("h3", null, "¿En qué se fue?"), /*#__PURE__*/React.createElement("span", {
-    className: "sub"
-  }, "compras del mes · ", /*#__PURE__*/React.createElement("b", {
+    className: "flow"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("span", null, "Entró"), /*#__PURE__*/React.createElement("b", {
+    className: "num tone-inc"
+  }, fmt(m.ingresos))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("span", null, "Salió"), /*#__PURE__*/React.createElement("b", {
+    className: "num tone-exp"
+  }, fmt(m.salidas))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("span", null, m.balance >= 0 ? "Te sobró" : "Te faltó"), /*#__PURE__*/React.createElement("b", {
     className: "num"
-  }, fmt(stats.totalExpenses)))), cats.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
-    text: "Sin gastos tuyos este mes."
-  }) : cats.map(([c, v]) => /*#__PURE__*/React.createElement(BarRow, {
+  }, fmt(Math.abs(m.balance))))), /*#__PURE__*/React.createElement("div", {
+    className: "ratio",
+    role: "img",
+    "aria-label": `Salió el ${Math.round(ratio)}% de lo que entró`
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: `${ratio}%`
+    }
+  })), /*#__PURE__*/React.createElement("p", {
+    className: "hint"
+  }, "Salió suma ", fmt(m.gastos), " en gastos con tu plata y ", fmt(m.pagoTarjeta), " que le pagaste a la tarjeta."), /*#__PURE__*/React.createElement("div", {
+    className: "two"
+  }, /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
+    className: "card-h"
+  }, /*#__PURE__*/React.createElement("h3", null, "En qué se fue"), /*#__PURE__*/React.createElement("span", {
+    className: "sub"
+  }, "con las compras de la tarjeta: ", /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(stats.totalExpenses)))), cats.length === 0 ? /*#__PURE__*/React.createElement("p", {
+    className: "hint"
+  }, "Sin gastos tuyos este mes.") : shown.map(([c, v]) => /*#__PURE__*/React.createElement(BarRow, {
     key: c,
     label: `${CAT_EMOJI[c] || "•"} ${c}`,
     count: v.count,
     value: fmt(v.total),
-    pct: stats.totalExpenses ? v.total / stats.totalExpenses * 100 : 0,
+    pct: top ? v.total / top * 100 : 0,
     color: "var(--exp)"
-  }))), /*#__PURE__*/React.createElement("div", {
-    className: "card"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "card-h"
-  }, /*#__PURE__*/React.createElement("h3", null, "¿De dónde entró?"), /*#__PURE__*/React.createElement("span", {
-    className: "sub num"
-  }, fmt(stats.myIncome))), srcs.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
-    text: "Sin ingresos tuyos este mes."
-  }) : srcs.map(([s, v]) => /*#__PURE__*/React.createElement(BarRow, {
+  })), cats.length > 6 && /*#__PURE__*/React.createElement("button", {
+    className: "link",
+    onClick: () => setAllCats(!allCats)
+  }, allCats ? "Ver menos" : `Ver las otras ${cats.length - 6} categorías`), srcs.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "card-h",
+    style: {
+      marginTop: 26
+    }
+  }, /*#__PURE__*/React.createElement("h3", null, "De dónde entró")), srcs.map(([s, v]) => /*#__PURE__*/React.createElement(BarRow, {
     key: s,
     label: `${SRC_EMOJI[s] || "•"} ${s}`,
     value: fmt(v),
     pct: stats.myIncome ? v / stats.myIncome * 100 : 0,
-    color: SRC_COLOR[s] || "var(--inc)"
-  })))), /*#__PURE__*/React.createElement("div", {
-    className: "grid grid-2",
-    style: {
-      marginBottom: 16
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "card"
-  }, /*#__PURE__*/React.createElement("div", {
+    color: "var(--inc)"
+  })))), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
     className: "card-h"
-  }, /*#__PURE__*/React.createElement("h3", null, "Préstamos activos"), /*#__PURE__*/React.createElement("button", {
-    className: "link",
-    onClick: () => goto("loans")
-  }, "Ver todos")), loans.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
-    text: "Nadie te debe y no debes nada. 🎉"
-  }) : loans.map(([p, v]) => /*#__PURE__*/React.createElement("div", {
-    className: "prow",
-    key: p
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "avatar",
-    style: {
-      background: v.balance >= 0 ? "var(--loan-soft)" : "var(--exp-soft)",
-      color: v.balance >= 0 ? "var(--loan)" : "var(--exp)"
-    }
-  }, initial(p)), /*#__PURE__*/React.createElement("div", {
-    className: "who"
-  }, /*#__PURE__*/React.createElement("b", null, p), /*#__PURE__*/React.createElement("span", null, v.theyOwe > 0 && `Te debe ${fmt(v.theyOwe)}`, v.theyOwe > 0 && v.iOwe > 0 && " · ", v.iOwe > 0 && `Le debes ${fmt(v.iOwe)}`)), /*#__PURE__*/React.createElement("div", {
-    className: "amt num " + (v.balance >= 0 ? "tone-loan" : "tone-exp")
-  }, v.balance >= 0 ? "+" : "−", fmt(Math.abs(v.balance))), v.theyOwe > 0 && /*#__PURE__*/React.createElement("button", {
-    className: "btn",
-    "aria-label": `Registrar pago de ${p}`,
-    onClick: () => onCollect(p)
-  }, "Me pagó")))), /*#__PURE__*/React.createElement("div", {
-    className: "card"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "card-h"
-  }, /*#__PURE__*/React.createElement("h3", null, "Dinero en custodia"), /*#__PURE__*/React.createElement("span", {
-    className: "sub"
-  }, "lo que guardas de otros")), custody.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
-    text: "No guardas dinero de nadie."
-  }) : custody.map(([p, v]) => /*#__PURE__*/React.createElement("div", {
-    className: "prow",
-    key: p
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "avatar",
-    style: {
-      background: "var(--cust-soft)",
-      color: "var(--cust)"
-    }
-  }, initial(p)), /*#__PURE__*/React.createElement("div", {
-    className: "who"
-  }, /*#__PURE__*/React.createElement("b", null, p), /*#__PURE__*/React.createElement("span", null, "Dinero de ", p, " en tus manos")), /*#__PURE__*/React.createElement("div", {
-    className: "amt num tone-cust"
-  }, fmt(v)))))), (stats.cardDebt > 0 || (stats.ccInPeriod || []).length > 0) && /*#__PURE__*/React.createElement("div", {
-    className: "card",
-    style: {
-      marginBottom: 16
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "card-h"
-  }, /*#__PURE__*/React.createElement("h3", null, "Tarjeta de crédito · ", periodLabel(period)), /*#__PURE__*/React.createElement("button", {
-    className: "btn btn-primary",
-    onClick: onCardPay
-  }, "Pagar tarjeta")), /*#__PURE__*/React.createElement("div", {
-    className: "split"
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "k"
-  }, "Debes hoy"), /*#__PURE__*/React.createElement("div", {
-    className: "v num tone-card"
-  }, fmt(stats.cardDebt))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "k"
-  }, "Compraste en el mes"), /*#__PURE__*/React.createElement("div", {
-    className: "v num"
-  }, fmt(stats.cardBoughtInPeriod))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "k"
-  }, "Pagaste en el mes"), /*#__PURE__*/React.createElement("div", {
-    className: "v num tone-inc"
-  }, fmt(stats.cardPaidInPeriod)))), (stats.ccInPeriod || []).filter(c => c.cuotaOf > 1).length > 0 && /*#__PURE__*/React.createElement("div", {
-    className: "eyebrow",
-    style: {
-      margin: "6px 0 4px"
-    }
-  }, `Cuotas que cobra el corte del ${CARD_CUT_DAY} de ${periodLabel(period).toLowerCase()}`), (stats.ccInPeriod || []).filter(c => c.cuotaOf > 1).map((c, i) => /*#__PURE__*/React.createElement("div", {
-    className: "prow",
-    key: c.id + "-" + i
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "micon",
-    style: {
-      background: "var(--card-soft)",
-      width: 36,
-      height: 36,
-      fontSize: 16
-    }
-  }, CAT_EMOJI[c.category] || "💳"), /*#__PURE__*/React.createElement("div", {
-    className: "who"
-  }, /*#__PURE__*/React.createElement("b", null, c.desc), /*#__PURE__*/React.createElement("span", null, c.cuotaOf > 1 ? `Cuota ${c.cuotaNum} de ${c.cuotaOf}` : "Una sola cuota", " · ", c.category)), /*#__PURE__*/React.createElement("div", {
-    className: "amt num tone-card"
-  }, fmt(c.cuotaValue))))), /*#__PURE__*/React.createElement("div", {
-    className: "card-h",
-    style: {
-      marginTop: 6
-    }
   }, /*#__PURE__*/React.createElement("h3", null, "Últimos movimientos"), /*#__PURE__*/React.createElement("button", {
     className: "link",
     onClick: () => goto("movements")
@@ -4508,8 +4602,9 @@ function Dashboard({
   }) : recent.map(mv => /*#__PURE__*/React.createElement(MovementRow, {
     key: mv.kind + mv.id,
     m: mv,
-    onOpen: onOpen
-  }))));
+    onOpen: onOpen,
+    showDate: true
+  }))))));
 }
 
 // ═══════════ APP ═══════════
@@ -4567,7 +4662,7 @@ class ErrorBoundary extends Component {
 function App() {
   return /*#__PURE__*/React.createElement(ErrorBoundary, null, /*#__PURE__*/React.createElement(AppInner, null), /*#__PURE__*/React.createElement(Toast, null));
 }
-const NAV = [["dashboard", "home", "Inicio"], ["movements", "list", "Movimientos"], ["loans", "loans", "Préstamos"], ["trends", "trends", "Tendencias"], ["settings", "settings", "Ajustes"]];
+const NAV = [["dashboard", "home", "Inicio"], ["movements", "list", "Movimientos"], ["card", "card", "Tarjeta"], ["loans", "loans", "Préstamos"], ["trends", "trends", "Tendencias"], ["settings", "settings", "Ajustes"]];
 function AppInner() {
   const [data, setData] = useState(null);
   const [view, setView] = useState("dashboard");
@@ -4618,9 +4713,15 @@ function AppInner() {
     }).then(u => {
       if (gone) u();else stop = u;
     });
+    const openedOn = today();
+    const back = () => {
+      if (document.visibilityState === "visible" && today() !== openedOn && !document.querySelector(".sheet")) location.reload();
+    };
+    document.addEventListener("visibilitychange", back);
     return () => {
       gone = true;
       stop();
+      document.removeEventListener("visibilitychange", back);
     };
   }, []);
   const saveData = useCallback(async newData => {
@@ -5460,11 +5561,18 @@ function AppInner() {
     className: "brand"
   }, /*#__PURE__*/React.createElement("span", {
     className: "brand-mark"
-  }, "$"), "MiPlata"), /*#__PURE__*/React.createElement("span", {
-    className: "chip"
+  }, "$"), "MiPlata"), /*#__PURE__*/React.createElement("div", {
+    className: "topbar-r"
   }, /*#__PURE__*/React.createElement("span", {
-    className: "dot" + (synced ? " on" : "")
-  }), synced ? "En la nube" : "Local")), /*#__PURE__*/React.createElement("main", {
+    className: "dot" + (synced ? " on" : ""),
+    title: synced ? "Sincronizado en la nube" : "Guardado en este dispositivo"
+  }), /*#__PURE__*/React.createElement("button", {
+    className: "icon-btn",
+    "aria-label": "Ajustes",
+    onClick: () => setView("settings")
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "settings"
+  })))), /*#__PURE__*/React.createElement("main", {
     className: "content"
   }, view === "dashboard" && /*#__PURE__*/React.createElement(Dashboard, {
     data: data,
@@ -5498,6 +5606,13 @@ function AppInner() {
     periods: periods,
     setPeriod: setSelectedPeriod,
     onOpen: openMovement
+  }), view === "card" && stats.cycle && /*#__PURE__*/React.createElement(CardView, {
+    data: data,
+    stats: stats,
+    onOpen: openMovement,
+    onPay: () => setModal({
+      type: "cardpay"
+    })
   }), view === "loans" && /*#__PURE__*/React.createElement(LoansView, {
     data: data,
     onAdd: () => setModal({
@@ -5571,7 +5686,7 @@ function AppInner() {
     name: "plus"
   })), /*#__PURE__*/React.createElement("nav", {
     className: "bottomnav"
-  }, NAV.map(([k, ic, l]) => /*#__PURE__*/React.createElement("button", {
+  }, NAV.filter(([k]) => k !== "settings").map(([k, ic, l]) => /*#__PURE__*/React.createElement("button", {
     key: k,
     className: view === k ? "on" : "",
     onClick: () => setView(k)

@@ -4,6 +4,7 @@ App personal de finanzas para llevar en un solo lugar mis ingresos, gastos, pré
 
 ## Qué hace
 
+- **La franja de Inicio:** toda la plata que hay en las cuentas, dividida en lo que está libre, lo que se lleva el próximo pago de la tarjeta y lo que es de otras personas (rayado).
 - **Mi dinero vs. dinero en custodia.** Separa la plata que es mía de la que otras personas me dan a guardar (por ejemplo, la de mi mamá o la de un grupo). Un gasto puede pagarse con dinero propio o con el de alguien más, y se descuenta de quien corresponde.
 - **Registro rápido:** en Inicio y en el botón + salen los gastos que más se repiten en los últimos 90 días (Didi, Uber…). Solo se escribe el valor; la categoría y la forma de pago ya vienen puestas.
 - **Saldo por cuenta:** cada movimiento dice de qué cuenta salió o a cuál llegó (Nequi, RappiCuenta, bolsillos, efectivo), y Inicio muestra cuánto hay en cada una. *Mover entre cuentas* pasa plata de una a otra sin cambiar el total.
@@ -14,6 +15,7 @@ App personal de finanzas para llevar en un solo lugar mis ingresos, gastos, pré
   - Cada compra se registra como un gasto con su categoría real y su número de cuotas.
   - Las cuotas siguen el corte del banco (día 20): una compra hecha del 20 en adelante cobra su primera cuota en el corte del mes siguiente. El día se cambia en `CARD_CUT_DAY`, en `index.html`.
   - El pago mensual se registra aparte: baja el dinero disponible y la deuda, pero no se cuenta como gasto (las compras ya se contaron).
+  - La pantalla *Tarjeta* muestra cuánto va a cobrar cada corte, cuántas cuotas faltan de cada compra y los pagos hechos.
   - *Próximo pago* suma las cuotas y las compras del corte que viene, y muestra cuánta plata queda libre al apartarlo. No incluye los intereses que agrega el banco.
   - La app muestra la deuda total, que debe coincidir con el "saldo utilizado" del banco.
 - **Préstamos** (presté / me prestaron) con abonos parciales editables. Un préstamo puede marcarse como pagado con la tarjeta.
