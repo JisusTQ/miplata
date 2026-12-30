@@ -678,12 +678,18 @@ const addMonths = (period, n) => {
   const total = y * 12 + (m - 1) + n;
   return `${Math.floor(total / 12)}-${String(total % 12 + 1).padStart(2, "0")}`;
 };
+// La tarjeta corta el día 20: una compra hecha del 20 en adelante cobra su primera cuota en el corte del mes siguiente
+const CARD_CUT_DAY = 20;
+const firstCutPeriod = date => {
+  const p = getPeriod(date);
+  return p && Number(date.slice(8, 10)) >= CARD_CUT_DAY ? addMonths(p, 1) : p;
+};
 const getCuotasInPeriod = (expenses, period) => {
   const results = [];
   (Array.isArray(expenses) ? expenses : []).forEach(exp => {
     if (exp?.method !== "Tarjeta crédito") return;
     const c = safeCuotas(exp?.cuotas);
-    const startPeriod = getPeriod(exp?.date);
+    const startPeriod = firstCutPeriod(exp?.date);
     if (!startPeriod) return;
     for (let i = 0; i < c; i++) {
       if (addMonths(startPeriod, i) === period) {
@@ -3353,7 +3359,7 @@ function Dashboard({
     style: {
       margin: "6px 0 4px"
     }
-  }, "Compras a cuotas que se cobran este mes"), (stats.ccInPeriod || []).filter(c => c.cuotaOf > 1).map((c, i) => /*#__PURE__*/React.createElement("div", {
+  }, `Cuotas que cobra el corte del ${CARD_CUT_DAY} de ${periodLabel(period).toLowerCase()}`), (stats.ccInPeriod || []).filter(c => c.cuotaOf > 1).map((c, i) => /*#__PURE__*/React.createElement("div", {
     className: "prow",
     key: c.id + "-" + i
   }, /*#__PURE__*/React.createElement("span", {
@@ -3521,8 +3527,8 @@ function AppInner() {
         all.add(getPeriod(e?.date));
         if (e?.method === "Tarjeta crédito") {
           const c = safeCuotas(e.cuotas);
-          const sp = getPeriod(e?.date);
-          if (sp) for (let i = 1; i < c; i++) all.add(addMonths(sp, i));
+          const sp = c > 1 ? firstCutPeriod(e?.date) : "";
+          if (sp) for (let i = 0; i < c; i++) all.add(addMonths(sp, i));
         }
       });
       (data.transfers || []).forEach(t => all.add(getPeriod(t?.date)));
@@ -3563,7 +3569,7 @@ function AppInner() {
       const creditCardTotal = ccInPeriod.reduce((s, c) => s + c.cuotaValue, 0);
       const creditCardPending = allExp.filter(e => e.method === "Tarjeta crédito").reduce((s, e) => {
         const c = safeCuotas(e.cuotas);
-        const startP = getPeriod(e.date);
+        const startP = firstCutPeriod(e.date);
         if (!startP) return s;
         let rem = 0;
         for (let i = 0; i < c; i++) {

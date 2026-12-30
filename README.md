@@ -9,6 +9,7 @@ App personal de finanzas para llevar en un solo lugar mis ingresos, gastos, pré
 - **Gastos por categoría**, con búsqueda en todos los movimientos y filtros por tipo.
 - **Tarjeta de crédito.**
   - Cada compra se registra como un gasto con su categoría real y su número de cuotas.
+  - Las cuotas siguen el corte del banco (día 20): una compra hecha del 20 en adelante cobra su primera cuota en el corte del mes siguiente. El día se cambia en `CARD_CUT_DAY`, en `index.html`.
   - El pago mensual se registra aparte: baja el dinero disponible y la deuda, pero no se cuenta como gasto (las compras ya se contaron).
   - La app muestra la deuda total, que debe coincidir con el "saldo utilizado" del banco.
 - **Préstamos** (presté / me prestaron) con abonos parciales editables. Un préstamo puede marcarse como pagado con la tarjeta.
