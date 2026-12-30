@@ -297,7 +297,20 @@ textarea.input { font-family: ui-monospace, monospace; font-size: 12px; resize: 
   .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
   .mrow { padding: 12px 14px; }
 }
-.quick5 > :last-child { grid-column: 1 / -1; }
+.toast { pointer-events: none; }
+.note.loan { background: var(--loan-soft); color: var(--loan); }
+.quickbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.qchip { flex: none; display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--surface); border-radius: 99px; padding: 9px 15px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.qchip:hover { border-color: var(--line-2); }
+.qchip.alt { color: var(--muted); background: transparent; }
+.now-grid { grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+.prow .amt.num + .btn { margin-left: 2px; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 860px) {
+  .quickbar { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 14px; padding: 2px 16px; scrollbar-width: none; }
+  .quickbar::-webkit-scrollbar { display: none; }
+  .now-grid { grid-template-columns: 1fr; }
+}
 
 </style>
 <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
@@ -385,12 +398,44 @@ async function ensureFirebase() {
   })();
   return _fbPromise;
 }
+// Marca lo que quedó guardado aquí pero todavía no ha llegado a la nube
+const DIRTY_KEY = "miplata-sin-subir";
+const markDirty = v => {
+  try {
+    if (v) localStorage.setItem(DIRTY_KEY, String(v));else localStorage.removeItem(DIRTY_KEY);
+  } catch (e) {}
+};
+let _saving = 0;
 const store = {
+  // Avisa cuando otro dispositivo guarda algo, para no trabajar sobre datos viejos
+  async subscribe(key, cb) {
+    try {
+      const fb = await ensureFirebase();
+      if (!fb) return () => {};
+      return fb.ref.onSnapshot(snap => {
+        if (_saving || snap.metadata && snap.metadata.hasPendingWrites) return;
+        const val = snap.exists && snap.data() && snap.data().payload;
+        if (!val || val === localStorage.getItem(key)) return;
+        localStorage.setItem(key, val);
+        cb(val);
+      }, () => {});
+    } catch (e) {
+      return () => {};
+    }
+  },
   async get(key) {
     try {
       const fb = await ensureFirebase();
       if (fb) {
         const snap = await fb.ref.get();
+        const dirty = num(localStorage.getItem(DIRTY_KEY)),
+          mine = localStorage.getItem(key);
+        if (dirty && mine && dirty > num(snap.exists && snap.data() && snap.data().updated)) {
+          store.set(key, mine);
+          return {
+            value: mine
+          };
+        }
         if (snap.exists && snap.data() && snap.data().payload) {
           const val = snap.data().payload;
           try {
@@ -424,19 +469,26 @@ const store = {
     return null;
   },
   async set(key, value) {
+    const stamp = Date.now();
     try {
       localStorage.setItem(key, value);
+      if (getSyncSettings()) markDirty(stamp);
     } catch (e) {}
+    _saving++;
     try {
       const fb = await ensureFirebase();
-      if (fb) await fb.ref.set({
-        payload: value,
-        updated: Date.now()
-      });
+      if (fb) {
+        await fb.ref.set({
+          payload: value,
+          updated: stamp
+        });
+        if (localStorage.getItem(DIRTY_KEY) === String(stamp)) markDirty(0);
+      }
     } catch (e) {
       console.warn("Cloud save failed (saved locally):", e && e.message);
-      toast("Guardado en este dispositivo. No se pudo subir a la nube.");
+      toast("Guardado en este dispositivo. Se subirá a la nube cuando haya conexión.");
     }
+    _saving--;
   }
 };
 
@@ -557,7 +609,7 @@ const defaultData = {
 function sanitizeData(raw) {
   const d = raw && typeof raw === "object" ? raw : {};
   const arr = x => Array.isArray(x) ? x : [];
-  const today = new Date().toISOString().split("T")[0];
+  const today = localDate(new Date());
   const validDate = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : today;
   const n = v => {
     const x = Number(v);
@@ -569,6 +621,9 @@ function sanitizeData(raw) {
     if (Number.isFinite(x)) return x;
     return Date.now() + nextId++;
   };
+  const cta = x => typeof x.cuenta === "string" && x.cuenta ? {
+    cuenta: x.cuenta
+  } : {};
   return {
     incomes: arr(d.incomes).filter(i => i && typeof i === "object").map(i => ({
       id: id(i.id),
@@ -577,7 +632,8 @@ function sanitizeData(raw) {
       owner: i.owner || "Mío",
       amount: n(i.amount),
       method: i.method || "Efectivo",
-      note: typeof i.note === "string" ? i.note : ""
+      note: typeof i.note === "string" ? i.note : "",
+      ...cta(i)
     })),
     expenses: arr(d.expenses).filter(e => e && typeof e === "object").map(e => ({
       id: id(e.id),
@@ -587,7 +643,11 @@ function sanitizeData(raw) {
       amount: n(e.amount),
       method: e.method || "Efectivo",
       paidWith: e.paidWith || "Mío",
-      cuotas: safeCuotas(e.cuotas)
+      cuotas: safeCuotas(e.cuotas),
+      ...cta(e),
+      ...(e.fixedId ? {
+        fixedId: e.fixedId
+      } : {})
     })),
     loans: arr(d.loans).filter(l => l && typeof l === "object").map(l => ({
       id: id(l.id),
@@ -599,11 +659,13 @@ function sanitizeData(raw) {
       status: l.status === "Pagado" ? "Pagado" : "Pendiente",
       paidDate: typeof l.paidDate === "string" ? l.paidDate : "",
       method: l.method === "Tarjeta crédito" ? "Tarjeta crédito" : "",
+      ...cta(l),
       payments: arr(l.payments).filter(p => p && typeof p === "object").map(p => ({
         id: id(p.id),
         date: validDate(p.date),
         amount: n(p.amount),
-        note: typeof p.note === "string" ? p.note : "Abono"
+        note: typeof p.note === "string" ? p.note : "Abono",
+        ...cta(p)
       }))
     })),
     transfers: arr(d.transfers).filter(t => t && typeof t === "object").map(t => ({
@@ -620,15 +682,37 @@ function sanitizeData(raw) {
       amount: n(p.amount),
       kind: p.kind === "devolucion" ? "devolucion" : "pago",
       paidWith: typeof p.paidWith === "string" && p.paidWith ? p.paidWith : "Mío",
-      note: typeof p.note === "string" ? p.note : ""
+      note: typeof p.note === "string" ? p.note : "",
+      ...cta(p)
     })),
     adjustments: arr(d.adjustments).filter(a => a && typeof a === "object").map(a => ({
       id: id(a.id),
       date: validDate(a.date),
       amount: n(a.amount),
       account: typeof a.account === "string" && a.account ? a.account : "Mío",
-      note: typeof a.note === "string" ? a.note : ""
+      note: typeof a.note === "string" ? a.note : "",
+      ...cta(a)
     })),
+    // Plata que pasa de una cuenta propia a otra (Nequi → Efectivo)
+    moves: arr(d.moves).filter(m => m && typeof m === "object").map(m => ({
+      id: id(m.id),
+      date: validDate(m.date),
+      from: typeof m.from === "string" ? m.from : "",
+      to: typeof m.to === "string" ? m.to : "",
+      amount: n(m.amount),
+      note: typeof m.note === "string" ? m.note : ""
+    })),
+    fixed: arr(d.fixed).filter(x => x && typeof x === "object" && x.name).map(x => ({
+      id: id(x.id),
+      name: String(x.name),
+      amount: n(x.amount),
+      day: Math.min(31, Math.max(1, Math.floor(n(x.day)) || 1)),
+      category: x.category || "Servicios",
+      pay: typeof x.pay === "string" ? x.pay : ""
+    })),
+    // Saldo de cada cuenta cuando se empezó a llevar por separado; los movimientos con "cuenta" se suman desde ahí
+    accountStart: d.accountStart && typeof d.accountStart === "object" && !Array.isArray(d.accountStart) ? Object.fromEntries(Object.entries(d.accountStart).map(([k, v]) => [k, n(v)])) : null,
+    accountStartAt: n(d.accountStartAt),
     cardStart: typeof d.cardStart === "string" ? d.cardStart : "",
     accounts: arr(d.accounts).filter(a => typeof a === "string").length ? arr(d.accounts).filter(a => typeof a === "string") : ["Nequi", "RappiCuenta", "Bolsillo ahorro", "Bolsillo Clique"],
     people: arr(d.people).filter(p => typeof p === "string"),
@@ -636,6 +720,16 @@ function sanitizeData(raw) {
     archivedPeriods: arr(d.archivedPeriods)
   };
 }
+// Fecha local (toISOString da la de Londres: después de las 7 p. m. ya sería mañana)
+function localDate(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function today() {
+  return localDate(new Date());
+}
+// Ids únicos aunque se guarden varios registros a la vez
+let _lastId = 0;
+const uid = () => _lastId = Math.max(Date.now(), _lastId + 1);
 const fmt = n => new Intl.NumberFormat("es-CO", {
   style: "currency",
   currency: "COP",
@@ -658,6 +752,7 @@ const fmtDate = date => {
   const months = ["", "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
   return `${parseInt(d)} ${months[parseInt(m)] || m} ${y}`;
 };
+const monthShort = p => ["", "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][Number(String(p).slice(5, 7))] || "";
 const periodLabel = p => {
   if (typeof p !== "string" || !p.includes("-")) return p || "—";
   const [y, m] = p.split("-");
@@ -684,12 +779,14 @@ const firstCutPeriod = date => {
   const p = getPeriod(date);
   return p && Number(date.slice(8, 10)) >= CARD_CUT_DAY ? addMonths(p, 1) : p;
 };
+// Los intereses se cobran en el mismo corte en que aparecen
+const cutPeriodOf = e => e?.category === "Deudas e intereses" ? getPeriod(e.date) : firstCutPeriod(e?.date);
 const getCuotasInPeriod = (expenses, period) => {
   const results = [];
   (Array.isArray(expenses) ? expenses : []).forEach(exp => {
     if (exp?.method !== "Tarjeta crédito") return;
     const c = safeCuotas(exp?.cuotas);
-    const startPeriod = firstCutPeriod(exp?.date);
+    const startPeriod = cutPeriodOf(exp);
     if (!startPeriod) return;
     for (let i = 0; i < c; i++) {
       if (addMonths(startPeriod, i) === period) {
@@ -735,6 +832,132 @@ function computeBalances(data) {
     custody,
     total: myMoney + custody,
     cardDebt
+  };
+}
+
+// ═══ Saldo de cada cuenta: saldo inicial + movimientos que dicen de qué cuenta salieron ═══
+function computeAccounts(data) {
+  if (!data.accountStart) return null;
+  const bal = {};
+  (data.accounts || []).forEach(a => bal[a] = 0);
+  Object.entries(data.accountStart).forEach(([a, v]) => bal[a] = num(v));
+  const add = (a, v) => {
+    if (a) bal[a] = num(bal[a]) + num(v);
+  };
+  (data.incomes || []).forEach(i => add(i.cuenta, i.amount));
+  (data.expenses || []).filter(e => e.method !== CARD).forEach(e => add(e.cuenta, -e.amount));
+  (data.loans || []).forEach(l => {
+    const k = l.type === "Yo presté" ? 1 : -1;
+    if (l.method !== CARD) add(l.cuenta, -k * l.amount);
+    (l.payments || []).forEach(p => add(p.cuenta, k * p.amount));
+  });
+  (data.cardPayments || []).filter(p => p.kind === "pago").forEach(p => add(p.cuenta, -p.amount));
+  (data.adjustments || []).filter(a => a.account !== "Tarjeta").forEach(a => add(a.cuenta, a.amount));
+  (data.moves || []).forEach(m => {
+    add(m.from, -m.amount);
+    add(m.to, m.amount);
+  });
+  return bal;
+}
+
+// ═══ Lo que cobra la tarjeta en el próximo corte y lo que falta por pagar del anterior ═══
+function computeCardCycle(data) {
+  const t = today(),
+    p = getPeriod(t);
+  const nextP = Number(t.slice(8, 10)) >= CARD_CUT_DAY ? addMonths(p, 1) : p,
+    prevP = addMonths(nextP, -1);
+  const bill = period => {
+    const list = getCuotasInPeriod([...(data.expenses || []), ...(data.loans || []).filter(l => l.type === "Yo presté" && l.method === CARD)], period);
+    const cu = list.filter(c => c.cuotaOf > 1),
+      co = list.filter(c => c.cuotaOf === 1);
+    const cuotas = cu.reduce((s, c) => s + c.cuotaValue, 0),
+      compras = co.reduce((s, c) => s + num(c.amount), 0);
+    return {
+      period,
+      cuotas,
+      compras,
+      nCuotas: cu.length,
+      total: toAmount(cuotas + compras)
+    };
+  };
+  const next = bill(nextP),
+    prev = bill(prevP);
+  const paid = (data.cardPayments || []).filter(x => x.kind === "pago" && x.date >= `${prevP}-${CARD_CUT_DAY}`).reduce((s, x) => s + num(x.amount), 0);
+  const ints = (data.expenses || []).filter(e => e.method === CARD && /inter[eé]s/i.test(e.desc)).sort((a, b) => b.date.localeCompare(a.date));
+  return {
+    next,
+    prev,
+    // El banco mueve de corte algunas compras del 19 y 20: si pagaste casi todo, se da por pagado
+    pending: paid >= prev.total * 0.8 ? 0 : toAmount(prev.total - paid),
+    interest: ints[0] && getPeriod(ints[0].date) === prevP ? ints[0].amount : 0
+  };
+}
+
+// ═══ Registro rápido ═══
+const normDesc = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().replace(/s$/, "");
+const mostCommon = list => {
+  const c = {};
+  list.forEach(x => c[x] = (c[x] || 0) + 1);
+  return Object.keys(c).sort((a, b) => c[b] - c[a])[0];
+};
+function frequentItems(data) {
+  const from = localDate(new Date(Date.now() - 90 * 864e5));
+  const skip = (data.fixed || []).map(f => normDesc(f.name));
+  const g = {};
+  (data.expenses || []).filter(e => e.date >= from && e.paidWith === "Mío" && e.desc && !["Viaje", "Deudas e intereses"].includes(e.category)).forEach(e => {
+    const k = normDesc(e.desc);
+    if (k && !skip.some(x => k.includes(x))) (g[k] = g[k] || []).push(e);
+  });
+  return Object.entries(g).filter(([, l]) => l.length >= 3).sort((a, b) => b[1].length - a[1].length).slice(0, 6).map(([key, l]) => {
+    const card = l.filter(e => e.method === CARD).length > l.length / 2;
+    const withAcc = l.filter(e => e.cuenta).sort((a, b) => b.id - a.id)[0];
+    return {
+      key,
+      desc: mostCommon(l.map(e => e.desc.trim())),
+      category: mostCommon(l.map(e => e.category)),
+      pay: card ? CARD : withAcc ? withAcc.cuenta : (data.accounts || [])[0] || ""
+    };
+  });
+}
+function categoryByDesc(data) {
+  const m = {};
+  [...(data.expenses || [])].sort((a, b) => a.id - b.id).forEach(e => {
+    if (e.desc) m[normDesc(e.desc)] = e.category;
+  });
+  return m;
+}
+
+// ═══ Pagos fijos: cuáles ya se registraron este mes ═══
+function fixedStatus(data) {
+  const p = getPeriod(today());
+  const month = (data.expenses || []).filter(e => getPeriod(e.date) === p);
+  return (data.fixed || []).map(f => ({
+    ...f,
+    done: month.some(e => e.fixedId === f.id || normDesc(e.desc).includes(normDesc(f.name)))
+  })).sort((a, b) => a.day - b.day);
+}
+
+// Reparte un pago entre varios préstamos, del más viejo al más nuevo
+function allocatePayment(loans, amount) {
+  let left = toAmount(amount);
+  const parts = [];
+  loans.forEach(l => {
+    const owe = toAmount(loanRemaining(l));
+    if (left <= 0 || owe <= 0) return;
+    const a = Math.min(owe, left);
+    left = toAmount(left - a);
+    parts.push({
+      id: l.id,
+      reason: l.reason,
+      date: l.date,
+      amount: a,
+      rest: toAmount(owe - a),
+      done: owe - a < 0.5
+    });
+  });
+  return {
+    parts,
+    left
   };
 }
 
@@ -851,7 +1074,6 @@ const SRC_COLOR = {
   "Airbnb": "var(--inc)",
   "Otro": "var(--loan)"
 };
-const today = () => new Date().toISOString().split("T")[0];
 const initial = s => (String(s || "?").trim()[0] || "?").toUpperCase();
 
 // ═══════════ SHARED UI ═══════════
@@ -911,10 +1133,42 @@ const Opts = ({
   }, l);
 }));
 const digits = s => String(s || "").replace(/\D/g, "").replace(/^0+(?=\d)/, "");
-const groupDigits = s => {
-  const d = digits(s);
-  return d ? Number(d).toLocaleString("es-CO") : "";
+// Montos: por dentro van como "1234.5"; en pantalla como "1.234,5" (punto de miles, coma de centavos)
+const toAmount = v => Math.round(num(v) * 100) / 100;
+const amtStr = v => {
+  const n = toAmount(v);
+  return !n ? "" : Number.isInteger(n) ? String(n) : n.toFixed(2);
 };
+const showAmount = v => {
+  const [i, d] = String(v ?? "").split(".");
+  const g = i ? Number(i).toLocaleString("es-CO") : "";
+  return d === undefined ? g : `${g || "0"},${d}`;
+};
+const readAmount = text => {
+  const t = String(text || "").replace(/\.$/, ",");
+  const k = t.indexOf(",");
+  if (k < 0) return digits(t);
+  return `${digits(t.slice(0, k)) || "0"}.${t.slice(k + 1).replace(/\D/g, "").slice(0, 2)}`;
+};
+// Última forma de pago usada, para no elegirla cada vez
+const PAY_KEY = "miplata-last-pay";
+const rememberPay = v => {
+  try {
+    if (v) localStorage.setItem(PAY_KEY, v);
+  } catch (e) {}
+};
+const lastPay = accounts => {
+  let v = "";
+  try {
+    v = localStorage.getItem(PAY_KEY) || "";
+  } catch (e) {}
+  return v === CARD || accounts.includes(v) ? v : accounts[0] || "";
+};
+const lastAccount = accounts => {
+  const v = lastPay(accounts);
+  return v === CARD ? accounts[0] || "" : v;
+};
+const methodFor = (cuenta, fallback = "Transferencia") => cuenta === "Efectivo" ? "Efectivo" : cuenta ? "Transferencia" : fallback;
 function AmountInput({
   value,
   onChange,
@@ -924,11 +1178,12 @@ function AmountInput({
     className: "amount-wrap"
   }, /*#__PURE__*/React.createElement("input", {
     className: "input amount num",
-    inputMode: "numeric",
+    inputMode: "decimal",
     placeholder: "0",
+    "aria-label": "Monto",
     autoFocus: autoFocus,
-    value: groupDigits(value),
-    onChange: e => onChange(digits(e.target.value))
+    value: showAmount(value),
+    onChange: e => onChange(readAmount(e.target.value))
   }));
 }
 function DeleteButton({
@@ -1083,30 +1338,38 @@ function PersonPicker({
 // ═══════════ FORMS ═══════════
 function IncomeForm({
   edit,
+  legacy,
   people,
+  accounts,
+  guess,
   onSubmit,
   onDelete
 }) {
   const [f, setF] = useState(edit ? {
     ...edit,
-    amount: String(edit.amount)
+    amount: amtStr(edit.amount),
+    cuenta: edit.cuenta || ""
   } : {
     date: today(),
     source: "Data Engineering",
     owner: "Mío",
     amount: "",
     method: "Transferencia",
-    note: ""
+    note: "",
+    cuenta: ""
   });
+  const cuenta = f.cuenta || (edit ? "" : guess(f.source));
   const ok = Number(f.amount) > 0 && f.owner.trim();
   const submit = () => {
-    if (ok) onSubmit({
+    if (!ok) return;
+    onSubmit({
       date: f.date,
       source: f.source,
       owner: f.owner.trim(),
-      amount: parseInt(f.amount),
-      method: f.method,
-      note: f.note
+      amount: toAmount(f.amount),
+      method: legacy ? f.method : methodFor(cuenta, f.method),
+      note: f.note,
+      cuenta: legacy ? "" : cuenta
     });
   };
   return /*#__PURE__*/React.createElement("div", {
@@ -1145,7 +1408,25 @@ function IncomeForm({
     style: {
       marginTop: 8
     }
-  }, "Quedará como dinero en custodia de ", f.owner, ".")), /*#__PURE__*/React.createElement("div", {
+  }, "Quedará como dinero en custodia de ", f.owner, ".")), legacy ? /*#__PURE__*/React.createElement(Field, {
+    label: "Método"
+  }, /*#__PURE__*/React.createElement(Opts, {
+    options: PAYMENT_METHODS.filter(m => m !== CARD),
+    value: f.method,
+    onChange: v => setF({
+      ...f,
+      method: v
+    })
+  })) : /*#__PURE__*/React.createElement(Field, {
+    label: "¿A qué cuenta llegó?"
+  }, /*#__PURE__*/React.createElement(AccountPicker, {
+    accounts: accounts,
+    value: cuenta,
+    onChange: v => setF({
+      ...f,
+      cuenta: v
+    })
+  })), /*#__PURE__*/React.createElement("div", {
     className: "row2"
   }, /*#__PURE__*/React.createElement(Field, {
     label: "Fecha"
@@ -1158,17 +1439,6 @@ function IncomeForm({
       date: e.target.value
     })
   })), /*#__PURE__*/React.createElement(Field, {
-    label: "Método"
-  }, /*#__PURE__*/React.createElement("select", {
-    className: "input",
-    value: f.method,
-    onChange: e => setF({
-      ...f,
-      method: e.target.value
-    })
-  }, PAYMENT_METHODS.map(m => /*#__PURE__*/React.createElement("option", {
-    key: m
-  }, m))))), /*#__PURE__*/React.createElement(Field, {
     label: "Nota (opcional)"
   }, /*#__PURE__*/React.createElement("input", {
     className: "input",
@@ -1177,8 +1447,8 @@ function IncomeForm({
       ...f,
       note: e.target.value
     }),
-    placeholder: "Ej: Salario noviembre"
-  })), /*#__PURE__*/React.createElement("button", {
+    placeholder: "Ej: Quincena"
+  }))), /*#__PURE__*/React.createElement("button", {
     className: "btn btn-primary btn-block",
     disabled: !ok,
     style: {
@@ -1192,44 +1462,77 @@ function IncomeForm({
 }
 function ExpenseForm({
   edit,
+  preset,
+  legacy,
   people,
   categories,
+  accounts,
+  catByDesc,
   onSubmit,
   onDelete
 }) {
-  const [f, setF] = useState(edit ? {
-    ...edit,
-    amount: String(edit.amount),
-    cuotas: String(edit.cuotas || 1)
-  } : {
-    date: today(),
-    desc: "",
-    category: "",
-    amount: "",
-    method: "Transferencia",
-    paidWith: "Mío",
-    cuotas: "1"
+  const [f, setF] = useState(() => {
+    const i = edit || preset;
+    if (i) return {
+      date: i.date || today(),
+      desc: i.desc || "",
+      category: i.category || "",
+      amount: amtStr(i.amount),
+      method: i.method || "Transferencia",
+      cuenta: i.cuenta || "",
+      paidWith: i.paidWith || "Mío",
+      cuotas: String(i.cuotas || 1),
+      fixedId: i.fixedId
+    };
+    const pay = lastPay(accounts);
+    return {
+      date: today(),
+      desc: "",
+      category: "",
+      amount: "",
+      method: pay === CARD ? CARD : methodFor(pay),
+      cuenta: pay === CARD ? "" : pay,
+      paidWith: "Mío",
+      cuotas: "1",
+      auto: true
+    };
   });
   const [split, setSplit] = useState({
     on: false,
     person: "",
     amount: ""
   });
-  const isCC = f.method === "Tarjeta crédito";
+  const isCC = f.method === CARD;
+  const pay = isCC ? CARD : f.cuenta;
   const ok = Number(f.amount) > 0 && f.desc.trim() && f.category;
   const splitOk = !split.on || split.person.trim() && Number(split.amount) > 0 && Number(split.amount) < Number(f.amount);
+  const setDesc = v => {
+    const c = (catByDesc || {})[normDesc(v)];
+    setF(c && (f.auto || !f.category) ? {
+      ...f,
+      desc: v,
+      category: c
+    } : {
+      ...f,
+      desc: v
+    });
+  };
   const submit = () => {
     if (!ok || !splitOk) return;
-    const total = parseInt(f.amount),
-      part = split.on ? parseInt(split.amount) : 0;
+    const total = toAmount(f.amount),
+      part = split.on ? toAmount(split.amount) : 0;
     onSubmit({
       date: f.date,
       desc: f.desc.trim(),
       category: f.category,
-      amount: total - part,
+      amount: toAmount(total - part),
       method: f.method,
+      cuenta: isCC || legacy ? "" : f.cuenta,
       paidWith: f.paidWith || "Mío",
-      cuotas: isCC ? safeCuotas(f.cuotas) : 1
+      cuotas: isCC ? safeCuotas(f.cuotas) : 1,
+      ...(f.fixedId ? {
+        fixedId: f.fixedId
+      } : {})
     }, split.on ? {
       person: split.person.trim(),
       amount: part
@@ -1252,10 +1555,7 @@ function ExpenseForm({
   }, /*#__PURE__*/React.createElement("input", {
     className: "input",
     value: f.desc,
-    onChange: e => setF({
-      ...f,
-      desc: e.target.value
-    }),
+    onChange: e => setDesc(e.target.value),
     placeholder: "¿En qué gastaste?"
   })), /*#__PURE__*/React.createElement(Field, {
     label: "Categoría"
@@ -1267,9 +1567,10 @@ function ExpenseForm({
     value: f.category,
     onChange: v => setF({
       ...f,
-      category: v
+      category: v,
+      auto: false
     })
-  })), /*#__PURE__*/React.createElement(Field, {
+  })), legacy ? /*#__PURE__*/React.createElement(Field, {
     label: "Método de pago"
   }, /*#__PURE__*/React.createElement(Opts, {
     options: PAYMENT_METHODS,
@@ -1277,7 +1578,23 @@ function ExpenseForm({
     onChange: v => setF({
       ...f,
       method: v,
-      cuotas: v === "Tarjeta crédito" ? f.cuotas : "1"
+      cuotas: v === CARD ? f.cuotas : "1"
+    })
+  })) : /*#__PURE__*/React.createElement(Field, {
+    label: "¿Con qué pagaste?"
+  }, /*#__PURE__*/React.createElement(AccountPicker, {
+    card: true,
+    accounts: accounts,
+    value: pay,
+    onChange: v => setF(v === CARD ? {
+      ...f,
+      method: CARD,
+      cuenta: ""
+    } : {
+      ...f,
+      method: methodFor(v),
+      cuenta: v,
+      cuotas: "1"
     })
   })), isCC && /*#__PURE__*/React.createElement(Field, {
     label: "¿En cuántas cuotas?",
@@ -1290,6 +1607,7 @@ function ExpenseForm({
         fontSize: 13
       },
       inputMode: "numeric",
+      "aria-label": "Número de cuotas",
       value: f.cuotas,
       onChange: e => setF({
         ...f,
@@ -1297,10 +1615,7 @@ function ExpenseForm({
       })
     })
   }, /*#__PURE__*/React.createElement(Opts, {
-    options: [1, 2, 3, 6, 12, 24, 36].map(n => ({
-      value: String(n),
-      label: String(n)
-    })),
+    options: [1, 2, 3, 6, 12, 24, 36].map(String),
     value: String(safeCuotas(f.cuotas)),
     onChange: v => setF({
       ...f,
@@ -1366,10 +1681,7 @@ function ExpenseForm({
   }, fmt(Number(split.amount))), "."))), /*#__PURE__*/React.createElement(Field, {
     label: "Pagado con dinero de"
   }, /*#__PURE__*/React.createElement(Opts, {
-    options: ["Mío", ...people.filter(p => p !== "Mío")].map(p => ({
-      value: p,
-      label: p
-    })),
+    options: ["Mío", ...people.filter(p => p !== "Mío")],
     value: f.paidWith,
     onChange: v => setF({
       ...f,
@@ -1404,7 +1716,9 @@ function ExpenseForm({
 }
 function LoanForm({
   edit,
+  legacy,
   people,
+  accounts,
   onSubmit,
   onDelete
 }) {
@@ -1412,26 +1726,31 @@ function LoanForm({
     date: edit.date,
     type: edit.type,
     person: edit.person,
-    amount: String(edit.amount),
+    amount: amtStr(edit.amount),
     reason: edit.reason || "",
-    method: edit.method || ""
+    method: edit.method || "",
+    cuenta: edit.cuenta || ""
   } : {
     date: today(),
     type: "Yo presté",
     person: "",
     amount: "",
     reason: "",
-    method: ""
+    method: "",
+    cuenta: lastAccount(accounts)
   });
+  const lent = f.type === "Yo presté";
+  const card = lent && f.method === CARD;
   const ok = Number(f.amount) > 0 && f.person.trim();
   const submit = () => {
     if (ok) onSubmit({
       date: f.date,
       type: f.type,
       person: f.person.trim(),
-      amount: parseInt(f.amount),
+      amount: toAmount(f.amount),
       reason: f.reason,
-      method: f.type === "Yo presté" ? f.method : ""
+      method: lent ? f.method : "",
+      cuenta: card || legacy ? "" : f.cuenta
     });
   };
   return /*#__PURE__*/React.createElement("div", {
@@ -1488,7 +1807,7 @@ function LoanForm({
       ...f,
       date: e.target.value
     })
-  })), f.type === "Yo presté" && /*#__PURE__*/React.createElement(Field, {
+  })), legacy ? lent && /*#__PURE__*/React.createElement(Field, {
     label: "¿Con qué lo pagaste?"
   }, /*#__PURE__*/React.createElement(Opts, {
     options: [{
@@ -1503,9 +1822,24 @@ function LoanForm({
       ...f,
       method: v
     })
+  })) : /*#__PURE__*/React.createElement(Field, {
+    label: lent ? "¿De dónde salió?" : "¿A qué cuenta llegó?"
+  }, /*#__PURE__*/React.createElement(AccountPicker, {
+    card: lent,
+    accounts: accounts,
+    value: card ? CARD : f.cuenta,
+    onChange: v => setF(v === CARD ? {
+      ...f,
+      method: CARD,
+      cuenta: ""
+    } : {
+      ...f,
+      method: "",
+      cuenta: v
+    })
   })), /*#__PURE__*/React.createElement("div", {
-    className: "note " + (f.type === "Yo presté" ? "loan" : "inc")
-  }, f.type === "Me prestaron" ? "Este dinero entra a tu bolsillo; cada pago que hagas lo descuenta." : f.method === CARD ? "Se suma a la deuda de la tarjeta (no a tus gastos); cada abono entra a «Mi dinero»." : "Este dinero sale de tu bolsillo; cada abono lo devuelve a «Mi dinero»."), /*#__PURE__*/React.createElement("button", {
+    className: "note " + (lent ? "loan" : "inc")
+  }, !lent ? "Este dinero entra a tu bolsillo; cada pago que hagas lo descuenta." : card ? "Se suma a la deuda de la tarjeta (no a tus gastos); cada abono entra a «Mi dinero»." : "Este dinero sale de tu bolsillo; cada abono lo devuelve a «Mi dinero»."), /*#__PURE__*/React.createElement("button", {
     className: "btn btn-primary btn-block",
     disabled: !ok,
     style: {
@@ -1525,7 +1859,7 @@ function TransferForm({
 }) {
   const [f, setF] = useState(edit ? {
     ...edit,
-    amount: String(edit.amount)
+    amount: amtStr(edit.amount)
   } : {
     date: today(),
     from: "",
@@ -1540,7 +1874,7 @@ function TransferForm({
       date: f.date,
       from: f.from,
       to: f.to,
-      amount: parseInt(f.amount),
+      amount: toAmount(f.amount),
       note: f.note
     });
   };
@@ -1611,22 +1945,38 @@ function TransferForm({
 }
 function CardPaymentForm({
   edit,
+  legacy,
   people,
+  accounts,
   cardDebt,
+  cycle,
+  defaultAccount,
   onSubmit,
   onDelete
 }) {
   const [f, setF] = useState(edit ? {
     ...edit,
-    amount: String(edit.amount)
+    amount: amtStr(edit.amount),
+    cuenta: edit.cuenta || ""
   } : {
     date: today(),
     amount: "",
     paidWith: "Mío",
     note: "",
-    kind: "pago"
+    kind: "pago",
+    cuenta: defaultAccount
   });
   const ok = Number(f.amount) > 0;
+  const quick = edit || !cycle ? [] : [cycle.pending > 0 && {
+    value: amtStr(cycle.pending),
+    label: `Lo del corte · ${fmt(cycle.pending)}`
+  }, cycle.pending <= 0 && cycle.next.total > 0 && {
+    value: amtStr(cycle.next.total),
+    label: `Próximo pago · ${fmt(cycle.next.total)}`
+  }, cardDebt > 0 && {
+    value: amtStr(toAmount(cardDebt)),
+    label: `Todo · ${fmt(cardDebt)}`
+  }].filter(Boolean);
   return /*#__PURE__*/React.createElement("div", {
     className: "form"
   }, /*#__PURE__*/React.createElement("div", {
@@ -1642,6 +1992,26 @@ function CardPaymentForm({
       amount: v
     }),
     autoFocus: !edit
+  }), quick.length > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 8
+    }
+  }, /*#__PURE__*/React.createElement(Opts, {
+    options: quick,
+    value: f.amount,
+    onChange: v => setF({
+      ...f,
+      amount: v
+    })
+  }))), f.kind === "pago" && !legacy && /*#__PURE__*/React.createElement(Field, {
+    label: "¿De qué cuenta salió?"
+  }, /*#__PURE__*/React.createElement(AccountPicker, {
+    accounts: accounts,
+    value: f.cuenta,
+    onChange: v => setF({
+      ...f,
+      cuenta: v
+    })
   })), f.kind === "pago" && /*#__PURE__*/React.createElement(Field, {
     label: "Pagado con dinero de"
   }, /*#__PURE__*/React.createElement(Opts, {
@@ -1683,10 +2053,11 @@ function CardPaymentForm({
     },
     onClick: () => ok && onSubmit({
       date: f.date,
-      amount: parseInt(f.amount),
+      amount: toAmount(f.amount),
       paidWith: f.paidWith,
       note: f.note,
-      kind: f.kind
+      kind: f.kind,
+      cuenta: legacy || f.kind !== "pago" ? "" : f.cuenta
     })
   }, edit ? "Guardar cambios" : "Registrar pago"), edit && /*#__PURE__*/React.createElement(DeleteButton, {
     onDelete: onDelete,
@@ -1724,13 +2095,17 @@ function AdjustmentForm({
 }
 function PaymentForm({
   loan,
+  full,
+  accounts,
   onSubmit
 }) {
-  const remaining = loanRemaining(loan);
+  const remaining = toAmount(loanRemaining(loan));
+  const lent = loan.type === "Yo presté";
   const [f, setF] = useState({
     date: today(),
-    amount: "",
-    note: ""
+    amount: full ? amtStr(remaining) : "",
+    note: "",
+    cuenta: lastAccount(accounts)
   });
   const amt = Number(f.amount);
   const ok = amt > 0;
@@ -1738,7 +2113,7 @@ function PaymentForm({
     className: "form"
   }, /*#__PURE__*/React.createElement("div", {
     className: "note loan"
-  }, loan.type === "Yo presté" ? `${loan.person} te debe` : `Le debes a ${loan.person}`, " ", /*#__PURE__*/React.createElement("b", {
+  }, lent ? `${loan.person} te debe` : `Le debes a ${loan.person}`, " ", /*#__PURE__*/React.createElement("b", {
     className: "num"
   }, fmt(remaining))), /*#__PURE__*/React.createElement(Field, {
     label: "Monto del abono"
@@ -1751,7 +2126,7 @@ function PaymentForm({
     autoFocus: true
   })), /*#__PURE__*/React.createElement(Opts, {
     options: [0.25, 0.5, 1].map(p => ({
-      value: String(Math.round(remaining * p)),
+      value: p === 1 ? amtStr(remaining) : String(Math.round(remaining * p)),
       label: p === 1 ? "Todo" : `${p * 100}%`
     })),
     value: f.amount,
@@ -1761,7 +2136,16 @@ function PaymentForm({
     })
   }), amt >= remaining && amt > 0 && /*#__PURE__*/React.createElement("div", {
     className: "note inc"
-  }, "Con este abono el préstamo queda saldado."), /*#__PURE__*/React.createElement("div", {
+  }, "Con este abono el préstamo queda saldado."), /*#__PURE__*/React.createElement(Field, {
+    label: lent ? "¿A qué cuenta llegó?" : "¿De qué cuenta salió?"
+  }, /*#__PURE__*/React.createElement(AccountPicker, {
+    accounts: accounts,
+    value: f.cuenta,
+    onChange: v => setF({
+      ...f,
+      cuenta: v
+    })
+  })), /*#__PURE__*/React.createElement("div", {
     className: "row2"
   }, /*#__PURE__*/React.createElement(Field, {
     label: "Fecha"
@@ -1791,8 +2175,9 @@ function PaymentForm({
     },
     onClick: () => ok && onSubmit({
       date: f.date,
-      amount: Math.min(amt, remaining),
-      note: f.note || "Abono"
+      amount: Math.min(toAmount(amt), remaining),
+      note: f.note || "Abono",
+      cuenta: f.cuenta
     })
   }, "Guardar abono"));
 }
@@ -1883,7 +2268,7 @@ function ManagePayments({
       justifyContent: "center"
     },
     onClick: () => {
-      const a = Number(draft.amount);
+      const a = toAmount(draft.amount);
       if (a > 0) {
         onEdit(p.id, {
           date: draft.date,
@@ -1937,7 +2322,7 @@ function ManagePayments({
       setEditing(p.id);
       setDraft({
         date: p.date,
-        amount: String(p.amount),
+        amount: amtStr(p.amount),
         note: p.note || ""
       });
     }
@@ -1957,12 +2342,28 @@ function ManagePayments({
   }, "Si al corregir un abono ya no se cubre el total, el préstamo vuelve a «Pendiente» automáticamente."));
 }
 function QuickAdd({
-  onPick
+  onPick,
+  items,
+  onItem
 }) {
-  const items = [["income", "Ingreso", "Salario, Airbnb, dinero que te dan", "var(--inc)", "var(--inc-soft)", "↓"], ["expense", "Gasto", "Compras, servicios, tarjeta", "var(--exp)", "var(--exp-soft)", "↑"], ["loan", "Préstamo", "Prestaste o te prestaron", "var(--loan)", "var(--loan-soft)", "⇄"], ["transfer", "Transferir", "Entre tu dinero y custodias", "var(--cust)", "var(--cust-soft)", "→"], ["cardpay", "Pagar tarjeta", "Abono o pago de la RappiCard", "var(--card)", "var(--card-soft)", "💳"]];
-  return /*#__PURE__*/React.createElement("div", {
-    className: "quick quick5"
-  }, items.map(([k, t, d, c, bg, ic]) => /*#__PURE__*/React.createElement("button", {
+  const opts = [["income", "Ingreso", "Salario, Airbnb, dinero que te dan", "var(--inc)", "var(--inc-soft)", "↓"], ["expense", "Gasto", "Compras, servicios, tarjeta", "var(--exp)", "var(--exp-soft)", "↑"], ["collect", "Me pagaron", "Alguien te abona lo que te debe", "var(--inc)", "var(--inc-soft)", "✓"], ["loan", "Préstamo", "Prestaste o te prestaron", "var(--loan)", "var(--loan-soft)", "⇄"], ["transfer", "Transferir", "Entre tus cuentas o custodias", "var(--cust)", "var(--cust-soft)", "→"], ["cardpay", "Pagar tarjeta", "Abono o pago de la RappiCard", "var(--card)", "var(--card-soft)", "💳"]];
+  return /*#__PURE__*/React.createElement("div", null, items.length > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: 16
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "field-l"
+  }, "Lo que más registras"), /*#__PURE__*/React.createElement("div", {
+    className: "opts"
+  }, items.map(i => /*#__PURE__*/React.createElement("button", {
+    key: i.key,
+    className: "qchip",
+    onClick: () => onItem(i)
+  }, /*#__PURE__*/React.createElement("span", {
+    "aria-hidden": "true"
+  }, CAT_EMOJI[i.category] || "🧾"), i.desc)))), /*#__PURE__*/React.createElement("div", {
+    className: "quick"
+  }, opts.map(([k, t, d, c, bg, ic]) => /*#__PURE__*/React.createElement("button", {
     key: k,
     onClick: () => onPick(k)
   }, /*#__PURE__*/React.createElement("span", {
@@ -1972,7 +2373,647 @@ function QuickAdd({
       color: c,
       fontWeight: 800
     }
-  }, ic), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, t), /*#__PURE__*/React.createElement("br", null), /*#__PURE__*/React.createElement("span", null, d)))));
+  }, ic), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, t), /*#__PURE__*/React.createElement("br", null), /*#__PURE__*/React.createElement("span", null, d))))));
+}
+
+// Elegir con qué se pagó (tarjeta o cuenta) o a qué cuenta llegó la plata
+function AccountPicker({
+  accounts,
+  value,
+  onChange,
+  card
+}) {
+  const opts = [...(card ? [{
+    value: CARD,
+    label: "💳 Tarjeta de crédito"
+  }] : []), ...accounts.map(a => ({
+    value: a,
+    label: a
+  }))];
+  return /*#__PURE__*/React.createElement(Opts, {
+    options: opts,
+    value: value,
+    onChange: onChange
+  });
+}
+// Pasar plata entre cuentas propias (Nequi → Efectivo). No cambia el total
+function MoveForm({
+  edit,
+  accounts,
+  onSubmit,
+  onDelete
+}) {
+  const [f, setF] = useState(edit ? {
+    ...edit,
+    amount: amtStr(edit.amount)
+  } : {
+    date: today(),
+    from: accounts[0] || "",
+    to: "",
+    amount: "",
+    note: ""
+  });
+  const ok = Number(f.amount) > 0 && f.from && f.to && f.from !== f.to;
+  return /*#__PURE__*/React.createElement("div", {
+    className: "form"
+  }, /*#__PURE__*/React.createElement(Field, {
+    label: "Monto"
+  }, /*#__PURE__*/React.createElement(AmountInput, {
+    value: f.amount,
+    onChange: v => setF({
+      ...f,
+      amount: v
+    }),
+    autoFocus: !edit
+  })), /*#__PURE__*/React.createElement(Field, {
+    label: "Sale de"
+  }, /*#__PURE__*/React.createElement(Opts, {
+    options: accounts,
+    value: f.from,
+    onChange: v => setF({
+      ...f,
+      from: v,
+      to: f.to === v ? "" : f.to
+    })
+  })), /*#__PURE__*/React.createElement(Field, {
+    label: "Llega a"
+  }, /*#__PURE__*/React.createElement(Opts, {
+    options: accounts.filter(a => a !== f.from),
+    value: f.to,
+    onChange: v => setF({
+      ...f,
+      to: v
+    })
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "row2"
+  }, /*#__PURE__*/React.createElement(Field, {
+    label: "Fecha"
+  }, /*#__PURE__*/React.createElement("input", {
+    className: "input",
+    type: "date",
+    value: f.date,
+    onChange: e => setF({
+      ...f,
+      date: e.target.value
+    })
+  })), /*#__PURE__*/React.createElement(Field, {
+    label: "Nota"
+  }, /*#__PURE__*/React.createElement("input", {
+    className: "input",
+    value: f.note,
+    onChange: e => setF({
+      ...f,
+      note: e.target.value
+    }),
+    placeholder: "Opcional"
+  }))), /*#__PURE__*/React.createElement("button", {
+    className: "btn btn-primary btn-block",
+    disabled: !ok,
+    style: {
+      opacity: ok ? 1 : .5
+    },
+    onClick: () => ok && onSubmit({
+      date: f.date,
+      from: f.from,
+      to: f.to,
+      amount: toAmount(f.amount),
+      note: f.note
+    })
+  }, edit ? "Guardar cambios" : "Mover"), edit && /*#__PURE__*/React.createElement(DeleteButton, {
+    onDelete: onDelete,
+    label: "Eliminar movimiento"
+  }));
+}
+function TransferSheet({
+  people,
+  accounts,
+  onMove,
+  onTransfer
+}) {
+  const [mode, setMode] = useState("cuentas");
+  return /*#__PURE__*/React.createElement("div", {
+    className: "form"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "seg"
+  }, [["cuentas", "Entre mis cuentas"], ["personas", "Entre personas"]].map(([k, l]) => /*#__PURE__*/React.createElement("button", {
+    key: k,
+    className: mode === k ? "on" : "",
+    style: {
+      flex: 1
+    },
+    onClick: () => setMode(k)
+  }, l))), mode === "cuentas" ? /*#__PURE__*/React.createElement(MoveForm, {
+    accounts: accounts,
+    onSubmit: onMove
+  }) : /*#__PURE__*/React.createElement(TransferForm, {
+    people: people,
+    onSubmit: onTransfer
+  }));
+}
+// Una persona paga y la app reparte la plata entre lo que debe, de lo más viejo a lo más nuevo
+function CollectForm({
+  loans,
+  person: initial0,
+  accounts,
+  onSubmit
+}) {
+  const pend = loans.filter(l => l.type === "Yo presté" && l.status === "Pendiente" && loanRemaining(l) > 0);
+  const people = [...new Set(pend.map(l => l.person))];
+  const [f, setF] = useState({
+    person: initial0 || (people.length === 1 ? people[0] : ""),
+    amount: "",
+    cuenta: lastAccount(accounts),
+    date: today(),
+    extra: ""
+  });
+  const mine = pend.filter(l => l.person === f.person).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+  const owes = toAmount(mine.reduce((s, l) => s + loanRemaining(l), 0));
+  const {
+    parts,
+    left
+  } = allocatePayment(mine, toAmount(f.amount));
+  const ok = f.person && Number(f.amount) > 0 && (left <= 0 || f.extra);
+  if (!people.length) return /*#__PURE__*/React.createElement(Empty, {
+    title: "Nadie te debe",
+    text: "No hay préstamos pendientes para abonar."
+  });
+  return /*#__PURE__*/React.createElement("div", {
+    className: "form"
+  }, /*#__PURE__*/React.createElement(Field, {
+    label: "¿Quién te pagó?"
+  }, /*#__PURE__*/React.createElement(Opts, {
+    options: people,
+    value: f.person,
+    onChange: v => setF({
+      ...f,
+      person: v
+    })
+  })), f.person && /*#__PURE__*/React.createElement(Field, {
+    label: "¿Cuánto te dio?"
+  }, /*#__PURE__*/React.createElement(AmountInput, {
+    value: f.amount,
+    onChange: v => setF({
+      ...f,
+      amount: v
+    }),
+    autoFocus: true
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 8
+    }
+  }, /*#__PURE__*/React.createElement(Opts, {
+    options: [{
+      value: amtStr(owes),
+      label: `Todo lo que debe · ${fmt(owes)}`
+    }],
+    value: f.amount,
+    onChange: v => setF({
+      ...f,
+      amount: v
+    })
+  }))), parts.length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "pays",
+    style: {
+      marginTop: 0
+    }
+  }, parts.map(p => /*#__PURE__*/React.createElement("div", {
+    className: "pay",
+    key: p.id
+  }, /*#__PURE__*/React.createElement("span", null, p.reason || "Préstamo", " · ", fmtDate(p.date), p.done ? " · saldado" : ` · quedan ${fmt(p.rest)}`), /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(p.amount))))), left > 0 && /*#__PURE__*/React.createElement(Field, {
+    label: `Sobran ${fmt(left)}. ¿Qué son?`
+  }, /*#__PURE__*/React.createElement(Opts, {
+    options: [{
+      value: "mio",
+      label: "Me los regaló"
+    }, {
+      value: "custodia",
+      label: `Se los guardo a ${f.person}`
+    }],
+    value: f.extra,
+    onChange: v => setF({
+      ...f,
+      extra: v
+    })
+  })), /*#__PURE__*/React.createElement(Field, {
+    label: "¿A qué cuenta llegó?"
+  }, /*#__PURE__*/React.createElement(AccountPicker, {
+    accounts: accounts,
+    value: f.cuenta,
+    onChange: v => setF({
+      ...f,
+      cuenta: v
+    })
+  })), /*#__PURE__*/React.createElement(Field, {
+    label: "Fecha"
+  }, /*#__PURE__*/React.createElement("input", {
+    className: "input",
+    type: "date",
+    value: f.date,
+    onChange: e => setF({
+      ...f,
+      date: e.target.value
+    })
+  })), /*#__PURE__*/React.createElement("button", {
+    className: "btn btn-primary btn-block",
+    disabled: !ok,
+    style: {
+      opacity: ok ? 1 : .5
+    },
+    onClick: () => ok && onSubmit({
+      person: f.person,
+      cuenta: f.cuenta,
+      date: f.date,
+      parts,
+      left,
+      extra: f.extra
+    })
+  }, "Guardar pago"));
+}
+function QuickExpenseForm({
+  item,
+  accounts,
+  onSubmit,
+  onMore
+}) {
+  const ayer = localDate(new Date(Date.now() - 864e5));
+  const [f, setF] = useState({
+    amount: amtStr(item.amount),
+    pay: item.pay,
+    date: item.date || today(),
+    other: !!item.date && item.date !== today() && item.date !== ayer
+  });
+  const ok = Number(f.amount) > 0 && !!f.pay;
+  const build = () => ({
+    date: f.date,
+    desc: item.desc,
+    category: item.category,
+    amount: toAmount(f.amount),
+    method: f.pay === CARD ? CARD : methodFor(f.pay),
+    cuenta: f.pay === CARD ? "" : f.pay,
+    paidWith: item.paidWith || "Mío",
+    cuotas: 1,
+    ...(item.fixedId ? {
+      fixedId: item.fixedId
+    } : {})
+  });
+  return /*#__PURE__*/React.createElement("form", {
+    className: "form",
+    onSubmit: e => {
+      e.preventDefault();
+      if (ok) onSubmit(build());
+    }
+  }, /*#__PURE__*/React.createElement(AmountInput, {
+    value: f.amount,
+    onChange: v => setF({
+      ...f,
+      amount: v
+    }),
+    autoFocus: true
+  }), /*#__PURE__*/React.createElement(Field, {
+    label: "¿Con qué pagaste?"
+  }, /*#__PURE__*/React.createElement(AccountPicker, {
+    card: true,
+    accounts: accounts,
+    value: f.pay,
+    onChange: v => setF({
+      ...f,
+      pay: v
+    })
+  })), /*#__PURE__*/React.createElement(Field, {
+    label: "¿Cuándo?"
+  }, /*#__PURE__*/React.createElement(Opts, {
+    options: [{
+      value: today(),
+      label: "Hoy"
+    }, {
+      value: ayer,
+      label: "Ayer"
+    }, {
+      value: "otra",
+      label: "Otro día"
+    }],
+    value: f.other ? "otra" : f.date,
+    onChange: v => setF(v === "otra" ? {
+      ...f,
+      other: true
+    } : {
+      ...f,
+      other: false,
+      date: v
+    })
+  }), f.other && /*#__PURE__*/React.createElement("input", {
+    className: "input",
+    style: {
+      marginTop: 8
+    },
+    type: "date",
+    "aria-label": "Fecha",
+    value: f.date,
+    onChange: e => setF({
+      ...f,
+      date: e.target.value
+    })
+  })), /*#__PURE__*/React.createElement("button", {
+    type: "submit",
+    className: "btn btn-primary btn-block",
+    disabled: !ok,
+    style: {
+      opacity: ok ? 1 : .5
+    }
+  }, "Guardar"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "btn btn-ghost btn-block",
+    onClick: () => onMore(build())
+  }, "Más detalles (dividir, cuotas, categoría)"));
+}
+function QuickBar({
+  items,
+  onItem,
+  onExpense,
+  onCollect
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    className: "quickbar",
+    role: "group",
+    "aria-label": "Registro rápido"
+  }, items.map(i => /*#__PURE__*/React.createElement("button", {
+    key: i.key,
+    className: "qchip",
+    onClick: () => onItem(i)
+  }, /*#__PURE__*/React.createElement("span", {
+    "aria-hidden": "true"
+  }, CAT_EMOJI[i.category] || "🧾"), i.desc)), /*#__PURE__*/React.createElement("button", {
+    className: "qchip alt",
+    onClick: onExpense
+  }, "+ Otro gasto"), onCollect && /*#__PURE__*/React.createElement("button", {
+    className: "qchip alt",
+    onClick: onCollect
+  }, "Me pagaron"));
+}
+function FixedForm({
+  edit,
+  categories,
+  accounts,
+  onSubmit,
+  onDelete
+}) {
+  const [f, setF] = useState(edit ? {
+    ...edit,
+    amount: amtStr(edit.amount),
+    day: String(edit.day)
+  } : {
+    name: "",
+    amount: "",
+    day: "",
+    category: "Suscripciones",
+    pay: CARD
+  });
+  const day = Number(f.day);
+  const ok = f.name.trim() && Number(f.amount) > 0 && day >= 1 && day <= 31;
+  return /*#__PURE__*/React.createElement("div", {
+    className: "form"
+  }, /*#__PURE__*/React.createElement(Field, {
+    label: "Nombre"
+  }, /*#__PURE__*/React.createElement("input", {
+    className: "input",
+    value: f.name,
+    onChange: e => setF({
+      ...f,
+      name: e.target.value
+    }),
+    placeholder: "Ej: Netflix",
+    autoFocus: !edit
+  })), /*#__PURE__*/React.createElement(Field, {
+    label: "Valor aproximado"
+  }, /*#__PURE__*/React.createElement(AmountInput, {
+    value: f.amount,
+    onChange: v => setF({
+      ...f,
+      amount: v
+    })
+  })), /*#__PURE__*/React.createElement(Field, {
+    label: "Día del mes"
+  }, /*#__PURE__*/React.createElement("input", {
+    className: "input num",
+    inputMode: "numeric",
+    value: f.day,
+    onChange: e => setF({
+      ...f,
+      day: digits(e.target.value).slice(0, 2)
+    }),
+    placeholder: "1 a 31"
+  })), /*#__PURE__*/React.createElement(Field, {
+    label: "Categoría"
+  }, /*#__PURE__*/React.createElement(Opts, {
+    options: categories.map(c => ({
+      value: c,
+      label: `${CAT_EMOJI[c] || "•"} ${c}`
+    })),
+    value: f.category,
+    onChange: v => setF({
+      ...f,
+      category: v
+    })
+  })), /*#__PURE__*/React.createElement(Field, {
+    label: "¿Con qué lo pagas?"
+  }, /*#__PURE__*/React.createElement(AccountPicker, {
+    card: true,
+    accounts: accounts,
+    value: f.pay,
+    onChange: v => setF({
+      ...f,
+      pay: v
+    })
+  })), /*#__PURE__*/React.createElement("button", {
+    className: "btn btn-primary btn-block",
+    disabled: !ok,
+    style: {
+      opacity: ok ? 1 : .5
+    },
+    onClick: () => ok && onSubmit({
+      name: f.name.trim(),
+      amount: toAmount(f.amount),
+      day,
+      category: f.category,
+      pay: f.pay
+    })
+  }, edit ? "Guardar cambios" : "Guardar pago fijo"), edit && /*#__PURE__*/React.createElement(DeleteButton, {
+    onDelete: onDelete,
+    label: "Quitar pago fijo"
+  }));
+}
+function AccountsCard({
+  accounts,
+  unassigned,
+  onMove,
+  onReconcile
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    className: "card"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "card-h"
+  }, /*#__PURE__*/React.createElement("h3", null, "Mis cuentas"), /*#__PURE__*/React.createElement("button", {
+    className: "link",
+    onClick: onReconcile
+  }, "Cuadrar")), !accounts ? /*#__PURE__*/React.createElement(Empty, {
+    text: "Escribe tus saldos en Ajustes → Cuadre de cuentas y aquí verás cuánto hay en cada una."
+  }) : /*#__PURE__*/React.createElement(React.Fragment, null, accounts.map(([a, v]) => /*#__PURE__*/React.createElement("div", {
+    className: "prow",
+    key: a
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "who"
+  }, /*#__PURE__*/React.createElement("b", null, a)), /*#__PURE__*/React.createElement("div", {
+    className: "amt num" + (v < -0.5 ? " tone-exp" : "")
+  }, fmt(v)))), Math.abs(unassigned) >= 100 && /*#__PURE__*/React.createElement("div", {
+    className: "note loan",
+    style: {
+      marginTop: 8
+    }
+  }, "Hay ", unassigned < 0 ? "−" : "", fmt(Math.abs(unassigned)), " sin cuenta. Abre ese movimiento y elige la cuenta, o usa Cuadrar."), /*#__PURE__*/React.createElement("button", {
+    className: "btn",
+    style: {
+      marginTop: 12
+    },
+    onClick: onMove
+  }, "Mover entre cuentas")));
+}
+function NextPaymentCard({
+  cycle,
+  myMoney,
+  onPay
+}) {
+  const {
+    next,
+    pending
+  } = cycle;
+  const free = myMoney - next.total - pending;
+  return /*#__PURE__*/React.createElement("div", {
+    className: "card"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "card-h"
+  }, /*#__PURE__*/React.createElement("h3", null, "Próximo pago de la tarjeta"), /*#__PURE__*/React.createElement("span", {
+    className: "sub"
+  }, "corte 20 ", monthShort(next.period))), pending > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "note card",
+    style: {
+      marginBottom: 12,
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement("span", null, "Por pagar ya, del corte del 20 ", monthShort(cycle.prev.period), ": ", /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(pending))), /*#__PURE__*/React.createElement("button", {
+    className: "btn",
+    onClick: onPay
+  }, "Pagar")), /*#__PURE__*/React.createElement("div", {
+    className: "stat-v num tone-card",
+    style: {
+      fontSize: 26,
+      marginBottom: 10
+    }
+  }, fmt(next.total)), /*#__PURE__*/React.createElement("div", {
+    className: "prow"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "who"
+  }, /*#__PURE__*/React.createElement("b", null, "Cuotas"), /*#__PURE__*/React.createElement("span", null, next.nCuotas === 1 ? "1 compra" : `${next.nCuotas} compras`)), /*#__PURE__*/React.createElement("div", {
+    className: "amt num"
+  }, fmt(next.cuotas))), /*#__PURE__*/React.createElement("div", {
+    className: "prow"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "who"
+  }, /*#__PURE__*/React.createElement("b", null, "Compras a una cuota"), /*#__PURE__*/React.createElement("span", null, "desde el corte pasado")), /*#__PURE__*/React.createElement("div", {
+    className: "amt num"
+  }, fmt(next.compras))), /*#__PURE__*/React.createElement("div", {
+    className: "prow"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "who"
+  }, /*#__PURE__*/React.createElement("b", null, free >= 0 ? "Te queda libre" : "Te falta"), /*#__PURE__*/React.createElement("span", null, "de tu dinero, si apartas ese pago")), /*#__PURE__*/React.createElement("div", {
+    className: "amt num " + (free >= 0 ? "tone-inc" : "tone-exp")
+  }, fmt(Math.abs(free)))), /*#__PURE__*/React.createElement("div", {
+    className: "hint"
+  }, "Aproximado: el banco le suma los intereses", cycle.interest ? ` (en el último corte, ${fmt(cycle.interest)})` : "", "."));
+}
+function FixedCard({
+  items,
+  onRegister,
+  onManage
+}) {
+  const day = Number(today().slice(8, 10));
+  const pend = items.filter(i => !i.done),
+    done = items.length - pend.length;
+  const when = d => d === day ? "es hoy" : d > day ? d - day === 1 ? "mañana" : `en ${d - day} días` : `era el ${d}`;
+  return /*#__PURE__*/React.createElement("div", {
+    className: "card"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "card-h"
+  }, /*#__PURE__*/React.createElement("h3", null, "Pagos fijos de ", monthShort(getPeriod(today()))), /*#__PURE__*/React.createElement("button", {
+    className: "link",
+    onClick: onManage
+  }, "Editar")), /*#__PURE__*/React.createElement("div", {
+    className: "hint",
+    style: {
+      margin: "-8px 0 10px"
+    }
+  }, done, " de ", items.length, " pagados", pend.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, " · faltan ", /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(pend.reduce((s, i) => s + i.amount, 0))))), pend.length === 0 && /*#__PURE__*/React.createElement("div", {
+    className: "note inc"
+  }, "Todo al día este mes ✓"), pend.map(i => /*#__PURE__*/React.createElement("div", {
+    className: "prow",
+    key: i.id
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "micon",
+    style: {
+      background: "var(--surface-2)",
+      width: 34,
+      height: 34,
+      fontSize: 15
+    }
+  }, CAT_EMOJI[i.category] || "🧾"), /*#__PURE__*/React.createElement("div", {
+    className: "who"
+  }, /*#__PURE__*/React.createElement("b", null, i.name), /*#__PURE__*/React.createElement("span", {
+    className: "num"
+  }, fmt(i.amount), " · ", when(i.day))), /*#__PURE__*/React.createElement("button", {
+    className: "btn",
+    onClick: () => onRegister(i)
+  }, "Registrar"))));
+}
+function FixedSettings({
+  fixed,
+  onAdd,
+  onEdit
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    className: "card settings-sec"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "card-h"
+  }, /*#__PURE__*/React.createElement("h3", null, "Pagos fijos"), /*#__PURE__*/React.createElement("button", {
+    className: "btn",
+    onClick: onAdd
+  }, /*#__PURE__*/React.createElement(Icon, {
+    name: "plus"
+  }), "Agregar")), /*#__PURE__*/React.createElement("div", {
+    className: "hint",
+    style: {
+      margin: "0 0 12px"
+    }
+  }, "Lo que pagas todos los meses. En Inicio ves los que faltan; se marcan solos cuando registras un gasto con ese nombre."), [...fixed].sort((a, b) => a.day - b.day).map(x => /*#__PURE__*/React.createElement("div", {
+    className: "prow",
+    key: x.id
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "who"
+  }, /*#__PURE__*/React.createElement("b", null, x.name), /*#__PURE__*/React.createElement("span", {
+    className: "num"
+  }, "Día ", x.day, " · ", fmt(x.amount), " · ", x.pay === CARD ? "tarjeta" : x.pay)), /*#__PURE__*/React.createElement("button", {
+    className: "btn btn-ghost",
+    onClick: () => onEdit(x)
+  }, "Editar"))), fixed.length === 0 && /*#__PURE__*/React.createElement(Empty, {
+    text: "Agrega Netflix, el celular o lo que pagues cada mes."
+  }));
 }
 
 // ═══════════ MOVEMENTS ═══════════
@@ -1987,9 +3028,9 @@ function buildMovements(data) {
     sign: 1,
     title: i.note || i.source,
     icon: SRC_EMOJI[i.source] || "💵",
-    meta: [i.source, i.owner !== "Mío" ? `custodia de ${i.owner}` : null, i.method].filter(Boolean).join(" · "),
+    meta: [i.source, i.owner !== "Mío" ? `custodia de ${i.owner}` : null, i.cuenta || i.method].filter(Boolean).join(" · "),
     tone: i.owner === "Mío" ? "inc" : "cust",
-    text: `${i.note} ${i.source} ${i.owner} ${i.method}`
+    text: `${i.note} ${i.source} ${i.owner} ${i.method} ${i.cuenta || ""}`
   }));
   (data.expenses || []).forEach(e => {
     const cc = e.method === "Tarjeta crédito";
@@ -2002,10 +3043,10 @@ function buildMovements(data) {
       sign: -1,
       title: e.desc || e.category,
       icon: CAT_EMOJI[e.category] || "🧾",
-      meta: [e.category, cc ? safeCuotas(e.cuotas) > 1 ? `Tarjeta · ${safeCuotas(e.cuotas)} cuotas` : "Tarjeta crédito" : e.method, e.paidWith && e.paidWith !== "Mío" ? `con dinero de ${e.paidWith}` : null].filter(Boolean).join(" · "),
+      meta: [e.category, cc ? safeCuotas(e.cuotas) > 1 ? `Tarjeta · ${safeCuotas(e.cuotas)} cuotas` : "Tarjeta crédito" : e.cuenta || e.method, e.paidWith && e.paidWith !== "Mío" ? `con dinero de ${e.paidWith}` : null].filter(Boolean).join(" · "),
       sub: cc && safeCuotas(e.cuotas) > 1 ? `${fmt(cuotaAmount(e))}/mes` : null,
       tone: cc ? "card" : "exp",
-      text: `${e.desc} ${e.category} ${e.method} ${e.paidWith}`
+      text: `${e.desc} ${e.category} ${e.method} ${e.paidWith} ${e.cuenta || ""}`
     });
   });
   (data.transfers || []).forEach(t => out.push({
@@ -2030,9 +3071,22 @@ function buildMovements(data) {
     sign: 0,
     title: p.kind === "devolucion" ? p.note || "Devolución en tarjeta" : p.note || "Pago de tarjeta",
     icon: "💳",
-    meta: p.kind === "devolucion" ? "Baja la deuda de la tarjeta" : `Pago de tarjeta${p.paidWith && p.paidWith !== "Mío" ? ` · con dinero de ${p.paidWith}` : ""}`,
+    meta: p.kind === "devolucion" ? "Baja la deuda de la tarjeta" : `Pago de tarjeta${p.cuenta ? ` · ${p.cuenta}` : ""}${p.paidWith && p.paidWith !== "Mío" ? ` · con dinero de ${p.paidWith}` : ""}`,
     tone: "card",
     text: `pago tarjeta ${p.note} ${p.paidWith}`
+  }));
+  (data.moves || []).forEach(t => out.push({
+    kind: "move",
+    id: t.id,
+    date: t.date,
+    raw: t,
+    amount: t.amount,
+    sign: 0,
+    title: t.note || "Entre mis cuentas",
+    icon: "⇄",
+    meta: `${t.from} → ${t.to}`,
+    tone: "cust",
+    text: `${t.note} ${t.from} ${t.to}`
   }));
   (data.adjustments || []).forEach(a => out.push({
     kind: "adjustment",
@@ -2043,7 +3097,7 @@ function buildMovements(data) {
     sign: 0,
     title: a.note || "Ajuste de cuadre",
     icon: "⚖️",
-    meta: `Ajuste ${a.amount >= 0 ? "+" : "−"} · ${a.account === "Mío" ? "Mi dinero" : a.account === "Tarjeta" ? "deuda tarjeta" : a.account}`,
+    meta: `Ajuste ${a.amount >= 0 ? "+" : "−"} · ${a.account === "Mío" ? a.cuenta || "Mi dinero" : a.account === "Tarjeta" ? "deuda tarjeta" : a.account}`,
     tone: "loan",
     text: `ajuste ${a.note} ${a.account}`
   }));
@@ -2051,7 +3105,7 @@ function buildMovements(data) {
 }
 const dayLabel = d => {
   const t = today();
-  const y = new Date(Date.now() - 864e5).toISOString().split("T")[0];
+  const y = localDate(new Date(Date.now() - 864e5));
   return d === t ? "Hoy" : d === y ? "Ayer" : fmtDate(d);
 };
 function MovementRow({
@@ -2108,7 +3162,7 @@ function MovementsView({
   const [allMonths, setAllMonths] = useState(false);
   const all = useMemo(() => buildMovements(data), [data]);
   const query = q.trim().toLowerCase();
-  const list = all.filter(m => (allMonths || query ? true : getPeriod(m.date) === period) && (type === "all" || m.kind === type || type === "card" && (m.kind === "cardpay" || m.kind === "expense" && m.raw.method === CARD) || type === "other" && (m.kind === "transfer" || m.kind === "adjustment")) && (!query || m.text.toLowerCase().includes(query) || String(m.amount).includes(query.replace(/\D/g, "") || "§")));
+  const list = all.filter(m => (allMonths || query ? true : getPeriod(m.date) === period) && (type === "all" || m.kind === type || type === "card" && (m.kind === "cardpay" || m.kind === "expense" && m.raw.method === CARD) || type === "other" && (m.kind === "transfer" || m.kind === "move" || m.kind === "adjustment")) && (!query || m.text.toLowerCase().includes(query) || String(m.amount).includes(query.replace(/\D/g, "") || "§")));
   const inc = list.filter(m => m.kind === "income" && m.raw.owner === "Mío").reduce((s, m) => s + m.amount, 0);
   const exp = list.filter(m => m.kind === "expense" && m.raw.paidWith === "Mío").reduce((s, m) => s + m.amount, 0);
   const groups = [];
@@ -2177,7 +3231,8 @@ function LoansView({
   onPay,
   onPayAll,
   onManage,
-  onEdit
+  onEdit,
+  onCollect
 }) {
   const [person, setPerson] = useState("Todos");
   const [status, setStatus] = useState("Pendiente");
@@ -2189,12 +3244,20 @@ function LoansView({
     className: "page-h"
   }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     className: "eyebrow"
-  }, "Préstamos"), /*#__PURE__*/React.createElement("h1", null, "Quién debe qué")), /*#__PURE__*/React.createElement("button", {
+  }, "Préstamos"), /*#__PURE__*/React.createElement("h1", null, "Quién debe qué")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8
+    }
+  }, pendingLent > 0 && /*#__PURE__*/React.createElement("button", {
+    className: "btn",
+    onClick: () => onCollect(person === "Todos" ? "" : person)
+  }, "Me pagaron"), /*#__PURE__*/React.createElement("button", {
     className: "btn btn-primary",
     onClick: onAdd
   }, /*#__PURE__*/React.createElement(Icon, {
     name: "plus"
-  }), "Préstamo")), /*#__PURE__*/React.createElement("div", {
+  }), "Préstamo"))), /*#__PURE__*/React.createElement("div", {
     className: "grid grid-2 keep2",
     style: {
       marginBottom: 18
@@ -2758,18 +3821,25 @@ function SyncSettings() {
 function ReconcileCard({
   accounts,
   stats,
+  onReconcile,
   onAdjust,
   onAccounts
 }) {
   const [vals, setVals] = useState({});
   const [card, setCard] = useState("");
   const [newAcc, setNewAcc] = useState("");
-  const real = accounts.reduce((s, a) => s + Number(vals[a] || 0), 0);
-  const filled = accounts.some(a => vals[a]);
-  const diff = Math.round(real - stats.total);
-  const cdiff = card ? Math.round(Number(card) - stats.cardDebt) : 0;
+  const bal = stats.accounts;
+  const has = a => vals[a] !== undefined && vals[a] !== "";
+  const filled = accounts.filter(has);
+  const all = filled.length === accounts.length && accounts.length > 0;
+  const real = filled.reduce((s, a) => s + Number(vals[a]), 0);
+  const appSide = bal ? all ? stats.total : filled.reduce((s, a) => s + num(bal[a]), 0) : stats.total;
+  const diff = toAmount(real - appSide);
+  const off = bal ? filled.some(a => Math.abs(Number(vals[a]) - num(bal[a])) >= 1) || all && Math.abs(diff) >= 1 : all;
+  const cdiff = card ? toAmount(Number(card) - stats.cardDebt) : 0;
   return /*#__PURE__*/React.createElement("div", {
-    className: "card settings-sec"
+    className: "card settings-sec",
+    id: "cuadre"
   }, /*#__PURE__*/React.createElement("div", {
     className: "card-h"
   }, /*#__PURE__*/React.createElement("h3", null, "Cuadre de cuentas"), /*#__PURE__*/React.createElement("span", {
@@ -2779,40 +3849,58 @@ function ReconcileCard({
     style: {
       margin: "0 0 12px"
     }
-  }, "Escribe lo que ves hoy en cada cuenta. Si no coincide, puedes crear un ajuste para que la app quede igual a la realidad."), /*#__PURE__*/React.createElement("div", {
+  }, bal ? "Escribe lo que ves hoy en cada cuenta. La app te dice en cuál está la diferencia." : "Escribe lo que tienes hoy en todas las cuentas. Desde ahí la app lleva el saldo de cada una."), /*#__PURE__*/React.createElement("div", {
     className: "form",
     style: {
       gap: 10
     }
-  }, accounts.map(a => /*#__PURE__*/React.createElement("div", {
-    key: a,
-    style: {
-      display: "grid",
-      gridTemplateColumns: "1fr 1.3fr auto",
-      gap: 8,
-      alignItems: "center"
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontWeight: 700,
-      fontSize: 14
-    }
-  }, a), /*#__PURE__*/React.createElement("input", {
-    className: "input num",
-    inputMode: "numeric",
-    placeholder: "$ 0",
-    value: groupDigits(vals[a] || ""),
-    onChange: e => setVals({
-      ...vals,
-      [a]: digits(e.target.value)
-    })
-  }), /*#__PURE__*/React.createElement("button", {
-    className: "icon-btn",
-    "aria-label": `Quitar ${a}`,
-    onClick: () => onAccounts(accounts.filter(x => x !== a))
-  }, /*#__PURE__*/React.createElement(Icon, {
-    name: "x"
-  })))), /*#__PURE__*/React.createElement("div", {
+  }, accounts.map(a => {
+    const d = has(a) && bal ? toAmount(Number(vals[a]) - num(bal[a])) : null;
+    return /*#__PURE__*/React.createElement("div", {
+      key: a,
+      style: {
+        display: "grid",
+        gridTemplateColumns: "1fr 1.3fr auto",
+        gap: 8,
+        alignItems: "center"
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontWeight: 700,
+        fontSize: 14
+      }
+    }, a, bal && /*#__PURE__*/React.createElement("span", {
+      className: "num",
+      style: {
+        display: "block",
+        fontSize: 12,
+        fontWeight: 600,
+        color: "var(--subtle)"
+      }
+    }, "app: ", fmt(num(bal[a]))), d !== null && /*#__PURE__*/React.createElement("span", {
+      className: "num " + (Math.abs(d) < 1 ? "tone-inc" : "tone-exp"),
+      style: {
+        display: "block",
+        fontSize: 12
+      }
+    }, Math.abs(d) < 1 ? "Cuadra ✓" : `${d > 0 ? "+" : "−"}${fmt(Math.abs(d))}`)), /*#__PURE__*/React.createElement("input", {
+      className: "input num",
+      inputMode: "decimal",
+      placeholder: "$ 0",
+      "aria-label": `Saldo real de ${a}`,
+      value: showAmount(vals[a] || ""),
+      onChange: e => setVals({
+        ...vals,
+        [a]: readAmount(e.target.value)
+      })
+    }), /*#__PURE__*/React.createElement("button", {
+      className: "icon-btn",
+      "aria-label": `Quitar ${a}`,
+      onClick: () => bal && Math.abs(num(bal[a])) >= 1 ? toast(`${a} todavía tiene saldo. Muévelo a otra cuenta primero.`) : onAccounts(accounts.filter(x => x !== a))
+    }, /*#__PURE__*/React.createElement(Icon, {
+      name: "x"
+    })));
+  }), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: 8
@@ -2820,10 +3908,11 @@ function ReconcileCard({
   }, /*#__PURE__*/React.createElement("input", {
     className: "input",
     value: newAcc,
-    placeholder: "Agregar cuenta (ej. Efectivo)",
+    placeholder: "Agregar cuenta",
     onChange: e => setNewAcc(e.target.value)
   }), /*#__PURE__*/React.createElement("button", {
     className: "btn",
+    "aria-label": "Agregar cuenta",
     onClick: () => {
       const n = newAcc.trim();
       if (n && !accounts.includes(n)) onAccounts([...accounts, n]);
@@ -2831,7 +3920,7 @@ function ReconcileCard({
     }
   }, /*#__PURE__*/React.createElement(Icon, {
     name: "plus"
-  })))), filled && /*#__PURE__*/React.createElement("div", {
+  })))), filled.length > 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: 14
     }
@@ -2845,34 +3934,21 @@ function ReconcileCard({
     className: "k"
   }, "En la app"), /*#__PURE__*/React.createElement("div", {
     className: "v num"
-  }, fmt(stats.total))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+  }, fmt(appSide))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     className: "k"
   }, "Diferencia"), /*#__PURE__*/React.createElement("div", {
-    className: "v num " + (Math.abs(diff) < 1000 ? "tone-inc" : "tone-exp")
-  }, diff >= 0 ? "+" : "−", fmt(Math.abs(diff))))), /*#__PURE__*/React.createElement("div", {
-    className: "hint",
-    style: {
-      marginTop: 0
-    }
-  }, "La app = Mi dinero ", fmt(stats.myMoney), Object.entries(stats.custodyByPerson || {}).filter(([, v]) => v).map(([p, v]) => ` + ${p} ${fmt(v)}`).join(""), "."), Math.abs(diff) < 100 && /*#__PURE__*/React.createElement("div", {
-    className: "note inc",
-    style: {
-      marginTop: 10
-    }
-  }, "Cuadra ✓"), Math.abs(diff) >= 100 && /*#__PURE__*/React.createElement("button", {
+    className: "v num " + (Math.abs(diff) < 1 ? "tone-inc" : "tone-exp")
+  }, diff < 0 ? "−" : "", fmt(Math.abs(diff))))), !off && bal && /*#__PURE__*/React.createElement("div", {
+    className: "note inc"
+  }, "Cuadra ✓"), !bal && !all && /*#__PURE__*/React.createElement("div", {
+    className: "hint"
+  }, "Escribe todas las cuentas (pon 0 si no hay nada) para empezar."), off && /*#__PURE__*/React.createElement("button", {
     className: "btn",
-    style: {
-      marginTop: 10
-    },
     onClick: () => {
-      onAdjust({
-        account: "Mío",
-        amount: diff,
-        note: "Cuadre con cuentas"
-      });
+      onReconcile(Object.fromEntries(filled.map(a => [a, toAmount(vals[a])])), all);
       setVals({});
     }
-  }, "Ajustar Mi dinero en ", diff >= 0 ? "+" : "−", fmt(Math.abs(diff)))), /*#__PURE__*/React.createElement("div", {
+  }, "Dejar la app igual a la realidad")), /*#__PURE__*/React.createElement("div", {
     style: {
       borderTop: "1px solid var(--line)",
       margin: "16px 0 12px"
@@ -2881,10 +3957,10 @@ function ReconcileCard({
     label: `Deuda real de la tarjeta (app: ${fmt(stats.cardDebt)})`
   }, /*#__PURE__*/React.createElement("input", {
     className: "input num",
-    inputMode: "numeric",
+    inputMode: "decimal",
     placeholder: "Saldo utilizado en la app del banco",
-    value: groupDigits(card),
-    onChange: e => setCard(digits(e.target.value))
+    value: showAmount(card),
+    onChange: e => setCard(readAmount(e.target.value))
   })), card && /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: 10,
@@ -2894,11 +3970,11 @@ function ReconcileCard({
       flexWrap: "wrap"
     }
   }, /*#__PURE__*/React.createElement("span", {
-    className: "num " + (Math.abs(cdiff) < 1000 ? "tone-inc" : "tone-exp"),
+    className: "num " + (Math.abs(cdiff) < 1 ? "tone-inc" : "tone-exp"),
     style: {
       fontWeight: 800
     }
-  }, Math.abs(cdiff) < 100 ? "Cuadra ✓" : `Diferencia ${cdiff >= 0 ? "+" : "−"}${fmt(Math.abs(cdiff))}`), Math.abs(cdiff) >= 100 && /*#__PURE__*/React.createElement("button", {
+  }, Math.abs(cdiff) < 1 ? "Cuadra ✓" : `Diferencia ${cdiff >= 0 ? "+" : "−"}${fmt(Math.abs(cdiff))}`), Math.abs(cdiff) >= 1 && /*#__PURE__*/React.createElement("button", {
     className: "btn",
     onClick: () => {
       onAdjust({
@@ -2925,7 +4001,10 @@ function SettingsView({
   stats,
   accounts,
   onAdjust,
-  onAccounts
+  onAccounts,
+  onReconcile,
+  fixed,
+  onFixed
 }) {
   const [newCat, setNewCat] = useState("");
   const [askCat, setAskCat] = useState(null);
@@ -2962,8 +4041,13 @@ function SettingsView({
   }, l)))), /*#__PURE__*/React.createElement(ReconcileCard, {
     accounts: accounts,
     stats: stats,
+    onReconcile: onReconcile,
     onAdjust: onAdjust,
     onAccounts: onAccounts
+  }), /*#__PURE__*/React.createElement(FixedSettings, {
+    fixed: fixed,
+    onAdd: () => onFixed(null),
+    onEdit: onFixed
   }), /*#__PURE__*/React.createElement(SyncSettings, null), /*#__PURE__*/React.createElement("div", {
     className: "card settings-sec"
   }, /*#__PURE__*/React.createElement("div", {
@@ -3134,7 +4218,14 @@ function Dashboard({
   setPeriod,
   onOpen,
   goto,
-  onCardPay
+  onCardPay,
+  quick,
+  fixed,
+  onQuick,
+  onExpense,
+  onCollect,
+  onMove,
+  onFixed
 }) {
   const m = trends.find(t => t.period === period) || {
     ingresos: 0,
@@ -3157,7 +4248,12 @@ function Dashboard({
     periods: periods,
     value: period,
     onChange: setPeriod
-  })), /*#__PURE__*/React.createElement("div", {
+  })), /*#__PURE__*/React.createElement(QuickBar, {
+    items: quick,
+    onItem: onQuick,
+    onExpense: onExpense,
+    onCollect: stats.lentPending > 0 ? () => onCollect("") : null
+  }), /*#__PURE__*/React.createElement("div", {
     className: "grid top-grid",
     style: {
       marginBottom: 16
@@ -3247,6 +4343,24 @@ function Dashboard({
   }), "Deuda tarjeta"), /*#__PURE__*/React.createElement("div", {
     className: "stat-v num tone-card"
   }, fmt(stats.cardDebt)))), /*#__PURE__*/React.createElement("div", {
+    className: "grid now-grid",
+    style: {
+      marginBottom: 16
+    }
+  }, /*#__PURE__*/React.createElement(AccountsCard, {
+    accounts: stats.accounts ? Object.entries(stats.accounts).filter(([a, v]) => (data.accounts || []).includes(a) || Math.abs(v) >= 1) : null,
+    unassigned: stats.accounts ? stats.total - Object.values(stats.accounts).reduce((s, v) => s + v, 0) : 0,
+    onMove: onMove,
+    onReconcile: () => goto("settings")
+  }), stats.cycle && /*#__PURE__*/React.createElement(NextPaymentCard, {
+    cycle: stats.cycle,
+    myMoney: stats.myMoney,
+    onPay: onCardPay
+  }), fixed.length > 0 && /*#__PURE__*/React.createElement(FixedCard, {
+    items: fixed,
+    onRegister: onFixed,
+    onManage: () => goto("settings")
+  })), /*#__PURE__*/React.createElement("div", {
     className: "grid grid-2",
     style: {
       marginBottom: 16
@@ -3309,7 +4423,11 @@ function Dashboard({
     className: "who"
   }, /*#__PURE__*/React.createElement("b", null, p), /*#__PURE__*/React.createElement("span", null, v.theyOwe > 0 && `Te debe ${fmt(v.theyOwe)}`, v.theyOwe > 0 && v.iOwe > 0 && " · ", v.iOwe > 0 && `Le debes ${fmt(v.iOwe)}`)), /*#__PURE__*/React.createElement("div", {
     className: "amt num " + (v.balance >= 0 ? "tone-loan" : "tone-exp")
-  }, v.balance >= 0 ? "+" : "−", fmt(Math.abs(v.balance)))))), /*#__PURE__*/React.createElement("div", {
+  }, v.balance >= 0 ? "+" : "−", fmt(Math.abs(v.balance))), v.theyOwe > 0 && /*#__PURE__*/React.createElement("button", {
+    className: "btn",
+    "aria-label": `Registrar pago de ${p}`,
+    onClick: () => onCollect(p)
+  }, "Me pagó")))), /*#__PURE__*/React.createElement("div", {
     className: "card"
   }, /*#__PURE__*/React.createElement("div", {
     className: "card-h"
@@ -3490,6 +4608,20 @@ function AppInner() {
       }
       setLoading(false);
     })();
+    let stop = () => {},
+      gone = false;
+    store.subscribe(STORAGE_KEY, val => {
+      try {
+        setData(sanitizeData(JSON.parse(val)));
+        toast("Actualizado desde tu otro dispositivo");
+      } catch (e) {}
+    }).then(u => {
+      if (gone) u();else stop = u;
+    });
+    return () => {
+      gone = true;
+      stop();
+    };
   }, []);
   const saveData = useCallback(async newData => {
     setData(newData);
@@ -3527,7 +4659,7 @@ function AppInner() {
         all.add(getPeriod(e?.date));
         if (e?.method === "Tarjeta crédito") {
           const c = safeCuotas(e.cuotas);
-          const sp = c > 1 ? firstCutPeriod(e?.date) : "";
+          const sp = c > 1 ? cutPeriodOf(e) : "";
           if (sp) for (let i = 0; i < c; i++) all.add(addMonths(sp, i));
         }
       });
@@ -3569,7 +4701,7 @@ function AppInner() {
       const creditCardTotal = ccInPeriod.reduce((s, c) => s + c.cuotaValue, 0);
       const creditCardPending = allExp.filter(e => e.method === "Tarjeta crédito").reduce((s, e) => {
         const c = safeCuotas(e.cuotas);
-        const startP = firstCutPeriod(e.date);
+        const startP = cutPeriodOf(e);
         if (!startP) return s;
         let rem = 0;
         for (let i = 0; i < c; i++) {
@@ -3616,7 +4748,9 @@ function AppInner() {
         byCategory,
         custodyByPerson,
         loansByPerson,
-        totalExpenses: totalExp
+        totalExpenses: totalExp,
+        accounts: computeAccounts(data),
+        cycle: computeCardCycle(data)
       };
     } catch (e) {
       console.error("stats error", e);
@@ -3638,7 +4772,9 @@ function AppInner() {
         byCategory: {},
         custodyByPerson: {},
         loansByPerson: {},
-        totalExpenses: 0
+        totalExpenses: 0,
+        accounts: null,
+        cycle: null
       };
     }
   }, [data, filtered, selectedPeriod]);
@@ -3659,7 +4795,7 @@ function AppInner() {
       ...data,
       incomes: [...data.incomes, {
         ...item,
-        id: Date.now()
+        id: uid()
       }]
     };
     if (item.owner !== "Mío" && !nd.people.includes(item.owner)) nd.people = [...nd.people, item.owner];
@@ -3669,7 +4805,7 @@ function AppInner() {
     ...data,
     expenses: [...data.expenses, {
       ...item,
-      id: Date.now()
+      id: uid()
     }]
   });
   const addLoan = item => {
@@ -3677,7 +4813,7 @@ function AppInner() {
       ...data,
       loans: [...data.loans, {
         ...item,
-        id: Date.now(),
+        id: uid(),
         payments: []
       }]
     };
@@ -3688,22 +4824,8 @@ function AppInner() {
     ...data,
     transfers: [...(data.transfers || []), {
       ...item,
-      id: Date.now()
+      id: uid()
     }]
-  });
-  const markLoanPaid = id => saveData({
-    ...data,
-    loans: data.loans.map(l => l.id === id ? {
-      ...l,
-      status: "Pagado",
-      paidDate: new Date().toISOString().split("T")[0],
-      payments: [...(l.payments || []), {
-        id: Date.now(),
-        date: new Date().toISOString().split("T")[0],
-        amount: loanRemaining(l),
-        note: "Pago total"
-      }]
-    } : l)
   });
   const addPayment = (loanId, payment) => {
     saveData({
@@ -3712,14 +4834,14 @@ function AppInner() {
         if (l.id !== loanId) return l;
         const np = [...(l.payments || []), {
           ...payment,
-          id: Date.now()
+          id: uid()
         }];
         const tp = np.reduce((s, p) => s + p.amount, 0);
         return {
           ...l,
           payments: np,
-          status: tp >= l.amount ? "Pagado" : "Pendiente",
-          paidDate: tp >= l.amount ? new Date().toISOString().split("T")[0] : ""
+          status: tp >= l.amount - 0.5 ? "Pagado" : "Pendiente",
+          paidDate: tp >= l.amount - 0.5 ? today() : ""
         };
       })
     });
@@ -3737,8 +4859,8 @@ function AppInner() {
         return {
           ...l,
           payments: np,
-          status: tp >= l.amount ? "Pagado" : "Pendiente",
-          paidDate: tp >= l.amount ? l.paidDate || new Date().toISOString().split("T")[0] : ""
+          status: tp >= l.amount - 0.5 ? "Pagado" : "Pendiente",
+          paidDate: tp >= l.amount - 0.5 ? l.paidDate || today() : ""
         };
       })
     });
@@ -3753,8 +4875,8 @@ function AppInner() {
         return {
           ...l,
           payments: np,
-          status: tp >= l.amount ? "Pagado" : "Pendiente",
-          paidDate: tp >= l.amount ? l.paidDate || new Date().toISOString().split("T")[0] : ""
+          status: tp >= l.amount - 0.5 ? "Pagado" : "Pendiente",
+          paidDate: tp >= l.amount - 0.5 ? l.paidDate || today() : ""
         };
       })
     });
@@ -3771,18 +4893,18 @@ function AppInner() {
     cardPayments: [...(data.cardPayments || []), {
       ...p,
       kind: "pago",
-      id: Date.now()
+      id: uid()
     }]
   });
   const addAdjustment = a => saveData({
     ...data,
     adjustments: [...(data.adjustments || []), {
       ...a,
-      id: Date.now()
+      id: uid()
     }]
   });
   const addExpenseSplit = (exp, split) => {
-    const t = Date.now();
+    const t = uid();
     const nd = {
       ...data,
       expenses: [...data.expenses, {
@@ -3799,7 +4921,8 @@ function AppInner() {
         paidDate: "",
         payments: [],
         method: exp.method === CARD ? CARD : "",
-        id: t + 1
+        cuenta: exp.cuenta || "",
+        id: uid()
       }]
     };
     if (!nd.people.includes(split.person)) nd.people = [...nd.people, split.person];
@@ -3838,8 +4961,89 @@ function AppInner() {
       expenses: data.expenses.filter(x => !inP(x)),
       transfers: (data.transfers || []).filter(x => !inP(x))
     };
+    // Archivar no debe cambiar los saldos: se deja el neto del mes como un ajuste
+    const a = computeBalances(data),
+      b = computeBalances(nd),
+      note = `Neto de ${periodLabel(p)} (archivado)`;
+    const net = [["Mío", a.myMoney - b.myMoney], ["Tarjeta", a.cardDebt - b.cardDebt], ...[...new Set([...Object.keys(a.custodyByPerson), ...Object.keys(b.custodyByPerson)])].map(k => [k, num(a.custodyByPerson[k]) - num(b.custodyByPerson[k])])];
+    nd.adjustments = [...(data.adjustments || []), ...net.filter(([, v]) => Math.abs(v) >= 0.01).map(([account, v]) => ({
+      id: uid(),
+      date: `${p}-28`,
+      amount: toAmount(v),
+      account,
+      note
+    }))];
+    const x = computeAccounts(data),
+      y = computeAccounts(nd);
+    if (x) nd.accountStart = Object.fromEntries(Object.keys(x).map(k => [k, toAmount(num(data.accountStart[k]) + x[k] - num(y[k]))]));
     saveData(nd);
     setSelectedPeriod(currentPeriod);
+  };
+  // Pago de una persona repartido entre sus préstamos; lo que sobra es un regalo o queda en custodia
+  const collectPayment = c => {
+    const by = Object.fromEntries(c.parts.map(x => [x.id, x]));
+    const nd = {
+      ...data,
+      loans: data.loans.map(l => {
+        const x = by[l.id];
+        if (!x) return l;
+        return {
+          ...l,
+          payments: [...(l.payments || []), {
+            id: uid(),
+            date: c.date,
+            amount: x.amount,
+            note: `Pago de ${c.person}`,
+            cuenta: c.cuenta
+          }],
+          status: x.done ? "Pagado" : "Pendiente",
+          paidDate: x.done ? c.date : ""
+        };
+      })
+    };
+    if (c.left > 0) {
+      nd.incomes = [...data.incomes, {
+        id: uid(),
+        date: c.date,
+        source: "Otro",
+        owner: c.extra === "mio" ? "Mío" : c.person,
+        amount: c.left,
+        method: methodFor(c.cuenta),
+        note: c.extra === "mio" ? `Regalo de ${c.person}` : `Plata de ${c.person}`,
+        cuenta: c.cuenta
+      }];
+    }
+    saveData(nd);
+  };
+  // Cuadre: deja cada cuenta con el saldo real. La primera vez, esos saldos son el punto de partida
+  const reconcile = (vals, all) => {
+    const bal = computeAccounts(data),
+      total = computeBalances(data).total,
+      adj = [];
+    const push = (amount, note, cuenta) => Math.abs(amount) >= 0.01 && adj.push({
+      id: uid(),
+      date: today(),
+      account: "Mío",
+      amount: toAmount(amount),
+      note,
+      ...(cuenta ? {
+        cuenta
+      } : {})
+    });
+    const nd = {
+      ...data
+    };
+    if (!bal) {
+      nd.accountStart = vals;
+      nd.accountStartAt = Date.now();
+      push(Object.values(vals).reduce((s, v) => s + v, 0) - total, "Cuadre con cuentas");
+    } else {
+      Object.entries(vals).forEach(([a, v]) => push(v - num(bal[a]), `Cuadre ${a}`, a));
+      if (all) push(Object.values(bal).reduce((s, v) => s + v, 0) - total, "Cuadre: movimientos sin cuenta");
+    }
+    nd.adjustments = [...(data.adjustments || []), ...adj];
+    saveData(nd);
+    toast("Listo: la app quedó igual a tus cuentas");
   };
   const handleExport = () => {
     try {
@@ -3849,7 +5053,7 @@ function AppInner() {
       });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      const d = new Date().toISOString().split("T")[0];
+      const d = today();
       a.href = url;
       a.download = "miplata-respaldo-" + d + ".json";
       document.body.appendChild(a);
@@ -3892,11 +5096,11 @@ function AppInner() {
         ...l,
         ...upd
       };
-      const done = nl.amount > 0 && loanPaid(nl) >= nl.amount;
+      const done = nl.amount > 0 && loanPaid(nl) >= nl.amount - 0.5;
       return {
         ...nl,
         status: done ? "Pagado" : "Pendiente",
-        paidDate: done ? l.paidDate || new Date().toISOString().split("T")[0] : ""
+        paidDate: done ? l.paidDate || today() : ""
       };
     })
   }, [upd.person]));
@@ -3922,6 +5126,33 @@ function AppInner() {
     close();
     toast(msg);
   };
+  const accounts = data.accounts || [];
+  // Registros de antes de llevar el saldo por cuenta: ya están contados en el saldo inicial
+  const legacy = it => !!it && !it.cuenta && it.id < (data.accountStartAt || 0);
+  const guessAccount = source => {
+    const prev = [...data.incomes].reverse().find(i => i.cuenta && i.source === source && accounts.includes(i.cuenta));
+    return prev ? prev.cuenta : source === "Data Engineering" && accounts.includes("RappiCuenta") ? "RappiCuenta" : accounts[0] || "";
+  };
+  const cardAccount = () => {
+    const prev = [...(data.cardPayments || [])].reverse().find(x => x.cuenta && accounts.includes(x.cuenta));
+    return prev ? prev.cuenta : accounts.includes("RappiCuenta") ? "RappiCuenta" : accounts[0] || "";
+  };
+  const quick = frequentItems(data);
+  const fixed = fixedStatus(data);
+  const openQuick = item => setModal({
+    type: "quick",
+    preset: item
+  });
+  const openFixed = f => setModal({
+    type: "quick",
+    preset: {
+      desc: f.name,
+      category: f.category,
+      amount: f.amount,
+      pay: f.pay || accounts[0],
+      fixedId: f.id
+    }
+  });
   const loanFor = id => data.loans.find(l => l.id === id);
   let sheet = null;
   if (modal) {
@@ -3931,8 +5162,84 @@ function AppInner() {
       title: "¿Qué quieres registrar?",
       onClose: close
     }, /*#__PURE__*/React.createElement(QuickAdd, {
+      items: quick,
+      onItem: openQuick,
       onPick: k => setModal({
         type: k
+      })
+    }));
+    if (t === "quick") sheet = /*#__PURE__*/React.createElement(Sheet, {
+      title: modal.preset.desc,
+      onClose: close
+    }, /*#__PURE__*/React.createElement(QuickExpenseForm, {
+      item: modal.preset,
+      accounts: accounts,
+      onMore: p => setModal({
+        type: "expense",
+        preset: p
+      }),
+      onSubmit: d => {
+        rememberPay(d.method === CARD ? CARD : d.cuenta);
+        addExpense(d);
+        done(`${d.desc} · ${fmt(d.amount)} guardado`);
+      }
+    }));
+    if (t === "collect") sheet = /*#__PURE__*/React.createElement(Sheet, {
+      title: "Me pagaron",
+      onClose: close
+    }, /*#__PURE__*/React.createElement(CollectForm, {
+      loans: data.loans,
+      person: modal.person,
+      accounts: accounts,
+      onSubmit: c => {
+        collectPayment(c);
+        done(`Pago de ${c.person} guardado`);
+      }
+    }));
+    if (t === "fixed") sheet = /*#__PURE__*/React.createElement(Sheet, {
+      title: it ? "Editar pago fijo" : "Nuevo pago fijo",
+      onClose: close
+    }, /*#__PURE__*/React.createElement(FixedForm, {
+      edit: it,
+      categories: categories,
+      accounts: accounts,
+      onSubmit: d => {
+        saveData({
+          ...data,
+          fixed: it ? data.fixed.map(x => x.id === it.id ? {
+            ...x,
+            ...d
+          } : x) : [...(data.fixed || []), {
+            ...d,
+            id: uid()
+          }]
+        });
+        done("Pago fijo guardado");
+      },
+      onDelete: it && (() => {
+        deleteItem("fixed", it.id);
+        done("Pago fijo quitado");
+      })
+    }));
+    if (t === "move") sheet = /*#__PURE__*/React.createElement(Sheet, {
+      title: it ? "Editar movimiento" : "Mover entre cuentas",
+      onClose: close
+    }, /*#__PURE__*/React.createElement(MoveForm, {
+      edit: it,
+      accounts: accounts,
+      onSubmit: d => {
+        if (it) editItem("moves", it.id, d);else saveData({
+          ...data,
+          moves: [...(data.moves || []), {
+            ...d,
+            id: uid()
+          }]
+        });
+        done("Movimiento guardado");
+      },
+      onDelete: it && (() => {
+        deleteItem("moves", it.id);
+        done("Movimiento eliminado");
       })
     }));
     if (t === "income") sheet = /*#__PURE__*/React.createElement(Sheet, {
@@ -3940,6 +5247,9 @@ function AppInner() {
       onClose: close
     }, /*#__PURE__*/React.createElement(IncomeForm, {
       edit: it,
+      legacy: legacy(it),
+      accounts: accounts,
+      guess: guessAccount,
       people: allPeople,
       onSubmit: d => {
         if (it) {
@@ -3966,9 +5276,14 @@ function AppInner() {
       onClose: close
     }, /*#__PURE__*/React.createElement(ExpenseForm, {
       edit: it,
+      preset: modal.preset,
+      legacy: legacy(it),
+      accounts: accounts,
+      catByDesc: it ? null : categoryByDesc(data),
       people: allPeople,
       categories: categories,
       onSubmit: (d, split) => {
+        if (!it) rememberPay(d.method === CARD ? CARD : d.cuenta);
         if (it) {
           editItem("expenses", it.id, d);
           done("Gasto actualizado");
@@ -3990,6 +5305,8 @@ function AppInner() {
       onClose: close
     }, /*#__PURE__*/React.createElement(LoanForm, {
       edit: it,
+      legacy: legacy(it),
+      accounts: accounts,
       people: allPeople,
       onSubmit: d => {
         if (it) {
@@ -4012,7 +5329,24 @@ function AppInner() {
     if (t === "transfer") sheet = /*#__PURE__*/React.createElement(Sheet, {
       title: it ? "Editar transferencia" : "Transferir",
       onClose: close
-    }, /*#__PURE__*/React.createElement(TransferForm, {
+    }, !it ? /*#__PURE__*/React.createElement(TransferSheet, {
+      people: allPeople,
+      accounts: accounts,
+      onTransfer: d => {
+        addTransfer(d);
+        done("Transferencia guardada");
+      },
+      onMove: d => {
+        saveData({
+          ...data,
+          moves: [...(data.moves || []), {
+            ...d,
+            id: uid()
+          }]
+        });
+        done("Movimiento guardado");
+      }
+    }) : /*#__PURE__*/React.createElement(TransferForm, {
       edit: it,
       people: allPeople,
       onSubmit: d => {
@@ -4034,6 +5368,10 @@ function AppInner() {
       onClose: close
     }, /*#__PURE__*/React.createElement(CardPaymentForm, {
       edit: it,
+      legacy: legacy(it),
+      accounts: accounts,
+      cycle: stats.cycle,
+      defaultAccount: cardAccount(),
       people: allPeople,
       cardDebt: stats.cardDebt,
       onSubmit: d => {
@@ -4069,6 +5407,8 @@ function AppInner() {
       onClose: close
     }, /*#__PURE__*/React.createElement(PaymentForm, {
       loan: loanFor(modal.loanId),
+      full: modal.full,
+      accounts: accounts,
       onSubmit: p => {
         addPayment(modal.loanId, p);
         done("Abono guardado");
@@ -4137,6 +5477,20 @@ function AppInner() {
     goto: setView,
     onCardPay: () => setModal({
       type: "cardpay"
+    }),
+    quick: quick,
+    fixed: fixed,
+    onQuick: openQuick,
+    onFixed: openFixed,
+    onExpense: () => setModal({
+      type: "expense"
+    }),
+    onCollect: p => setModal({
+      type: "collect",
+      person: p
+    }),
+    onMove: () => setModal({
+      type: "move"
     })
   }), view === "movements" && /*#__PURE__*/React.createElement(MovementsView, {
     data: data,
@@ -4153,10 +5507,15 @@ function AppInner() {
       type: "pay",
       loanId: l.id
     }),
-    onPayAll: l => {
-      markLoanPaid(l.id);
-      toast(`Préstamo de ${l.person} saldado`);
-    },
+    onPayAll: l => setModal({
+      type: "pay",
+      loanId: l.id,
+      full: true
+    }),
+    onCollect: p => setModal({
+      type: "collect",
+      person: p
+    }),
     onManage: l => setModal({
       type: "payments",
       loanId: l.id
@@ -4184,7 +5543,13 @@ function AppInner() {
       toast(`${periodLabel(p)} archivado`);
     },
     stats: stats,
-    accounts: data.accounts || [],
+    accounts: accounts,
+    fixed: data.fixed || [],
+    onFixed: f => setModal({
+      type: "fixed",
+      item: f
+    }),
+    onReconcile: reconcile,
     onAccounts: acc => saveData({
       ...data,
       accounts: acc
@@ -4192,7 +5557,7 @@ function AppInner() {
     onAdjust: adj => {
       addAdjustment({
         ...adj,
-        date: new Date().toISOString().split("T")[0]
+        date: today()
       });
       toast("Ajuste creado");
     }

@@ -5,16 +5,21 @@ App personal de finanzas para llevar en un solo lugar mis ingresos, gastos, pré
 ## Qué hace
 
 - **Mi dinero vs. dinero en custodia.** Separa la plata que es mía de la que otras personas me dan a guardar (por ejemplo, la de mi mamá o la de un grupo). Un gasto puede pagarse con dinero propio o con el de alguien más, y se descuenta de quien corresponde.
+- **Registro rápido:** en Inicio y en el botón + salen los gastos que más se repiten en los últimos 90 días (Didi, Uber…). Solo se escribe el valor; la categoría y la forma de pago ya vienen puestas.
+- **Saldo por cuenta:** cada movimiento dice de qué cuenta salió o a cuál llegó (Nequi, RappiCuenta, bolsillos, efectivo), y Inicio muestra cuánto hay en cada una. *Mover entre cuentas* pasa plata de una a otra sin cambiar el total.
+- **Pagos fijos:** lo que se paga cada mes, con su día y valor. Inicio muestra los que faltan y se marcan solos al registrar un gasto con ese nombre.
 - **Ingresos por fuente:** trabajo, Airbnb y otros.
 - **Gastos por categoría**, con búsqueda en todos los movimientos y filtros por tipo.
 - **Tarjeta de crédito.**
   - Cada compra se registra como un gasto con su categoría real y su número de cuotas.
   - Las cuotas siguen el corte del banco (día 20): una compra hecha del 20 en adelante cobra su primera cuota en el corte del mes siguiente. El día se cambia en `CARD_CUT_DAY`, en `index.html`.
   - El pago mensual se registra aparte: baja el dinero disponible y la deuda, pero no se cuenta como gasto (las compras ya se contaron).
+  - *Próximo pago* suma las cuotas y las compras del corte que viene, y muestra cuánta plata queda libre al apartarlo. No incluye los intereses que agrega el banco.
   - La app muestra la deuda total, que debe coincidir con el "saldo utilizado" del banco.
 - **Préstamos** (presté / me prestaron) con abonos parciales editables. Un préstamo puede marcarse como pagado con la tarjeta.
+- **Me pagaron:** el pago de una persona se reparte solo entre lo que debe, de lo más viejo a lo más nuevo. Lo que sobra se guarda como regalo o como custodia.
 - **Dividir un gasto:** al registrar un gasto se puede indicar que alguien debe una parte; se crea el gasto propio y el préstamo automáticamente.
-- **Cuadre de cuentas:** se escriben los saldos reales de cada cuenta y la deuda real de la tarjeta, y la app muestra la diferencia y permite crear un ajuste visible para dejarla igual a la realidad.
+- **Cuadre de cuentas:** se escriben los saldos reales de cada cuenta y la deuda real de la tarjeta. La app muestra en qué cuenta está la diferencia y permite crear un ajuste visible para dejarla igual a la realidad.
 - **Tendencias** mes a mes (ingresos, gastos y balance), tema claro/oscuro y diseño adaptado a celular.
 
 ## Dónde quedan los datos
@@ -31,7 +36,7 @@ App personal de finanzas para llevar en un solo lugar mis ingresos, gastos, pré
 
 - **Computador:** abrir la URL de GitHub Pages.
 - **Android (Chrome):** abrir la URL → menú ⋮ → *Agregar a la pantalla principal* / *Instalar app*. Queda con su ícono, como una app.
-- Cada cambio se guarda solo. Al abrir la app en otro dispositivo con la sincronización activa, carga lo último de la nube.
+- Cada cambio se guarda solo. Con la sincronización activa, lo que se registra en un dispositivo aparece en el otro al momento. Lo que se guarda sin conexión sube a la nube al recuperarla.
 
 ## Archivos
 
