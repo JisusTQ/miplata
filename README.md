@@ -20,6 +20,8 @@ App personal de finanzas para llevar en un solo lugar mis ingresos, gastos, pré
   - La app muestra la deuda total, que debe coincidir con el "saldo utilizado" del banco.
 - **Préstamos** (presté / me prestaron) con abonos parciales editables. Un préstamo puede marcarse como pagado con la tarjeta.
 - **Me pagaron:** el pago de una persona se reparte solo entre lo que debe, de lo más viejo a lo más nuevo. Lo que sobra se guarda como regalo o como custodia.
+- **Enviar cuenta:** arma la cuenta de una persona con cada préstamo, su motivo, los abonos con fecha y lo que queda. Se envía como PDF o como texto para WhatsApp (en el computador se descarga o se copia).
+- **Exportar movimientos:** a Excel o PDF, por fechas, por tipo y según de quién es la plata. Con la plata de una sola persona incluye el saldo después de cada movimiento.
 - **Dividir un gasto:** al registrar un gasto se puede indicar que alguien debe una parte; se crea el gasto propio y el préstamo automáticamente.
 - **Cuadre de cuentas:** se escriben los saldos reales de cada cuenta y la deuda real de la tarjeta. La app muestra en qué cuenta está la diferencia y permite crear un ajuste visible para dejarla igual a la realidad.
 - **Tendencias** mes a mes (ingresos, gastos y balance), tema claro/oscuro y diseño adaptado a celular.
@@ -30,7 +32,7 @@ App personal de finanzas para llevar en un solo lugar mis ingresos, gastos, pré
 
 - Los datos se guardan en el navegador de cada dispositivo (`localStorage`).
 - Opcionalmente se sincronizan entre dispositivos con Firebase Firestore. La configuración de Firebase y el código de sincronización se pegan desde *Ajustes → Sincronización en la nube* en cada dispositivo, y no se suben al repositorio.
-- Desde *Ajustes → Respaldo manual* se puede exportar todo a un archivo `.json` o importarlo. Importar **reemplaza** los datos actuales.
+- Desde *Ajustes → Exportar y respaldar* se puede descargar todo en un archivo `.json` o importarlo. Importar **reemplaza** los datos actuales.
 
 > No subas al repositorio archivos de respaldo (`miplata-*.json`) ni la configuración de Firebase: el repositorio es público.
 

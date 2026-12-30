@@ -289,6 +289,17 @@ textarea.input { font-family: ui-monospace, monospace; font-size: 13px; resize: 
 .empty b { display: block; color: var(--ink); font-size: 16px; margin-bottom: 4px; }
 .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 8px; font-size: 15px; font-weight: 650; z-index: 200; width: max-content; max-width: calc(100vw - 32px); text-align: center; pointer-events: none; }
 
+/* Cuenta de una persona y exportar */
+.acc { background: var(--surface-2); border-radius: 10px; padding: 16px; max-height: 46vh; overflow-y: auto; }
+.acc-net { font-size: 30px; font-stretch: 80%; font-weight: 750; line-height: 1.1; }
+.acc-sum { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 14px; color: var(--muted); margin-top: 6px; } .acc-sum b { color: var(--ink); }
+.acc h4 { margin: 20px 0 2px; font-size: 16px; font-stretch: 88%; font-weight: 700; }
+.acc-i { padding: 9px 0; border-top: 1px solid var(--line-2); } .acc h4 + .acc-i { border-top: 0; }
+.acc-r { display: grid; grid-template-columns: 88px 1fr auto; gap: 10px; font-size: 15px; padding: 2px 0; align-items: baseline; }
+.acc-r b { font-weight: 650; overflow-wrap: anywhere; } .acc-d { color: var(--subtle); font-size: 13px; white-space: nowrap; }
+.pay-r { color: var(--muted); font-size: 14px; }
+.acc-r2 { display: flex; justify-content: space-between; padding: 4px 0; font-size: 15px; } .acc-r2 span { color: var(--muted); }
+
 .chart text { fill: var(--subtle); font-size: 12px; font-family: "Archivo", sans-serif; }
 .chart .gl { stroke: var(--line); } .chart .zero { stroke: var(--line-2); }
 .legend { display: flex; gap: 16px; font-size: 14px; color: var(--muted); }
@@ -367,13 +378,25 @@ const {
 const SYNC_KEY = "miplata-sync-settings";
 const THEME_KEY = "miplata-theme";
 let _fbPromise = null;
-function loadScript(src) {
+function loadScript(src, integrity) {
   return new Promise((resolve, reject) => {
-    if ([].slice.call(document.scripts).some(s => s.src === src)) return resolve();
-    const el = document.createElement("script");
+    const old = [].slice.call(document.scripts).find(s => s.src === src);
+    if (old && old.dataset.ready) return resolve();
+    const el = old || document.createElement("script");
+    el.addEventListener("load", () => {
+      el.dataset.ready = "1";
+      resolve();
+    });
+    el.addEventListener("error", () => {
+      el.remove();
+      reject(new Error("No se pudo cargar " + src));
+    });
+    if (old) return;
+    if (integrity) {
+      el.integrity = integrity;
+      el.crossOrigin = "anonymous";
+    }
     el.src = src;
-    el.onload = () => resolve();
-    el.onerror = () => reject(new Error("No se pudo cargar " + src));
     document.head.appendChild(el);
   });
 }
@@ -855,7 +878,7 @@ function computeBalances(data) {
   const cashLoan = l => l.method !== CARD;
   const lent = loans.filter(l => l.type === "Yo presté"),
     borrowed = loans.filter(l => l.type === "Me prestaron");
-  const myMoney = sum(inc.filter(i => i.owner === "Mío"), i => i.amount) - sum(exp.filter(e => mine(e.paidWith) && e.method !== CARD), e => e.amount) - sum(lent.filter(cashLoan), l => l.amount) + sum(lent, loanPaid) + sum(borrowed, l => l.amount) - sum(borrowed, loanPaid) + sum(tr.filter(t => t.to === "Mío"), t => t.amount) - sum(tr.filter(t => t.from === "Mío"), t => t.amount) - sum(cps.filter(p => p.kind === "pago" && mine(p.paidWith)), p => p.amount) + sum(adj.filter(a => a.account === "Mío"), a => a.amount);
+  const myMoney = sum(inc.filter(i => i.owner === "Mío"), i => i.amount) - sum(exp.filter(e => mine(e.paidWith) && e.method !== CARD), e => e.amount) + sum(exp.filter(e => !mine(e.paidWith) && e.method === CARD), e => e.amount) - sum(lent.filter(cashLoan), l => l.amount) + sum(lent, loanPaid) + sum(borrowed, l => l.amount) - sum(borrowed, loanPaid) + sum(tr.filter(t => t.to === "Mío"), t => t.amount) - sum(tr.filter(t => t.from === "Mío"), t => t.amount) - sum(cps.filter(p => p.kind === "pago" && mine(p.paidWith)), p => p.amount) + sum(adj.filter(a => a.account === "Mío"), a => a.amount);
   const holders = new Set([...inc.filter(i => i.owner !== "Mío").map(i => i.owner), ...adj.map(a => a.account).filter(a => a !== "Mío" && a !== "Tarjeta"), ...cps.filter(p => p.kind === "pago" && !mine(p.paidWith)).map(p => p.paidWith)]);
   const custodyByPerson = {};
   holders.forEach(p => {
@@ -3189,7 +3212,8 @@ function MovementsView({
   period,
   periods,
   setPeriod,
-  onOpen
+  onOpen,
+  onExport
 }) {
   const [type, setType] = useState("all");
   const [q, setQ] = useState("");
@@ -3238,7 +3262,17 @@ function MovementsView({
   }, fmt(exp))), !query && /*#__PURE__*/React.createElement("button", {
     className: "link",
     onClick: () => setAllMonths(!allMonths)
-  }, allMonths ? "Ver solo un mes" : "Ver todos los meses")), groups.length === 0 && /*#__PURE__*/React.createElement("div", {
+  }, allMonths ? "Ver solo un mes" : "Ver todos los meses"), /*#__PURE__*/React.createElement("button", {
+    className: "link",
+    onClick: () => onExport({
+      type: {
+        income: "ingresos",
+        expense: "gastos",
+        card: "tarjeta"
+      }[type] || "todo",
+      period: allMonths || query ? "" : period
+    })
+  }, "Exportar")), groups.length === 0 && /*#__PURE__*/React.createElement("div", {
     className: "list"
   }, /*#__PURE__*/React.createElement(Empty, {
     title: "Nada por aquí",
@@ -3264,7 +3298,8 @@ function LoansView({
   onPayAll,
   onManage,
   onEdit,
-  onCollect
+  onCollect,
+  onStatement
 }) {
   const [person, setPerson] = useState("Todos");
   const [status, setStatus] = useState("Pendiente");
@@ -3277,12 +3312,16 @@ function LoansView({
   }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h1", null, "Préstamos")), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
-      gap: 8
+      gap: 8,
+      flexWrap: "wrap"
     }
   }, pendingLent > 0 && /*#__PURE__*/React.createElement("button", {
     className: "btn",
     onClick: () => onCollect(person === "Todos" ? "" : person)
-  }, "Me pagaron"), /*#__PURE__*/React.createElement("button", {
+  }, "Me pagaron"), people.length > 0 && /*#__PURE__*/React.createElement("button", {
+    className: "btn",
+    onClick: () => onStatement(person === "Todos" ? "" : person)
+  }, "Enviar cuenta"), /*#__PURE__*/React.createElement("button", {
     className: "btn btn-primary",
     onClick: onAdd
   }, /*#__PURE__*/React.createElement(Icon, {
@@ -4030,7 +4069,8 @@ function SettingsView({
   onAccounts,
   onReconcile,
   fixed,
-  onFixed
+  onFixed,
+  onExportFiles
 }) {
   const [newCat, setNewCat] = useState("");
   const [askCat, setAskCat] = useState(null);
@@ -4076,12 +4116,12 @@ function SettingsView({
     className: "card settings-sec"
   }, /*#__PURE__*/React.createElement("div", {
     className: "card-h"
-  }, /*#__PURE__*/React.createElement("h3", null, "Respaldo manual")), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("h3", null, "Exportar y respaldar")), /*#__PURE__*/React.createElement("div", {
     className: "hint",
     style: {
       margin: "0 0 12px"
     }
-  }, "Descarga un archivo con toda tu información. Importar reemplaza los datos actuales por los del archivo."), /*#__PURE__*/React.createElement("div", {
+  }, "Saca tus movimientos a Excel o PDF cuando quieras. El respaldo es un archivo para la app: importarlo reemplaza los datos actuales."), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: 8,
@@ -4089,13 +4129,19 @@ function SettingsView({
     }
   }, /*#__PURE__*/React.createElement("button", {
     className: "btn",
+    onClick: () => onExportFiles({
+      type: "todo",
+      period: currentPeriod
+    })
+  }, "Excel o PDF"), /*#__PURE__*/React.createElement("button", {
+    className: "btn",
     onClick: onExport
-  }, "Exportar datos"), /*#__PURE__*/React.createElement("label", {
+  }, "Descargar respaldo"), /*#__PURE__*/React.createElement("label", {
     className: "btn",
     style: {
       cursor: "pointer"
     }
-  }, "Importar datos", /*#__PURE__*/React.createElement("input", {
+  }, "Importar respaldo", /*#__PURE__*/React.createElement("input", {
     type: "file",
     accept: "application/json,.json",
     style: {
@@ -4232,6 +4278,944 @@ function SettingsView({
   }, "No")))))));
 }
 
+// ═══════════ EXPORTAR: cuenta de una persona y movimientos (PDF, Excel, texto) ═══════════
+const LIB_PDF = ["https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js", "sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/"];
+const LIB_XLSX = ["https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js", "sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz"];
+const fileName = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9.]+/g, "-");
+const longDate = d => {
+  const [y, m, dd] = d.split("-");
+  return `${parseInt(dd)} de ${monthName(`${y}-${m}`)} de ${y}`;
+};
+function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+// En el celular abre el menú de compartir (WhatsApp, correo…); en el computador descarga
+const canShareFiles = () => {
+  try {
+    return matchMedia("(pointer: coarse)").matches && navigator.canShare({
+      files: [new File(["x"], "x.pdf", {
+        type: "application/pdf"
+      })]
+    });
+  } catch (e) {
+    return false;
+  }
+};
+async function sendFile(blob, name, title) {
+  if (canShareFiles()) {
+    try {
+      await navigator.share({
+        files: [new File([blob], name, {
+          type: blob.type
+        })],
+        title
+      });
+      return "";
+    } catch (e) {
+      if (e && e.name === "AbortError") return "";
+    }
+  }
+  saveBlob(blob, name);
+  return "Archivo descargado";
+}
+async function sendText(text) {
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+    try {
+      await navigator.share({
+        text
+      });
+      return "";
+    } catch (e) {
+      if (e && e.name === "AbortError") return "";
+    }
+  }
+  await navigator.clipboard.writeText(text);
+  return "Texto copiado. Pégalo en el chat.";
+}
+
+// ─── Cuenta de una persona ───
+function personAccount(data, person, withPaid) {
+  const row = l => ({
+    id: l.id,
+    date: l.date,
+    reason: l.reason || "Préstamo",
+    amount: toAmount(l.amount),
+    payments: [...(l.payments || [])].sort((a, b) => a.date.localeCompare(b.date)).map(p => ({
+      id: p.id,
+      date: p.date,
+      amount: toAmount(p.amount),
+      note: p.note || "Abono"
+    })),
+    rest: l.status === "Pagado" ? 0 : Math.max(0, toAmount(loanRemaining(l)))
+  });
+  const by = (type, status) => data.loans.filter(l => l.person === person && l.type === type && l.status === status).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id).map(row);
+  const pending = by("Yo presté", "Pendiente"),
+    paid = withPaid ? by("Yo presté", "Pagado") : [],
+    iOwe = by("Me prestaron", "Pendiente");
+  const sum = (l, f) => toAmount(l.reduce((s, x) => s + f(x), 0));
+  const all = [...pending, ...paid],
+    paidOf = x => x.payments.reduce((s, p) => s + p.amount, 0);
+  const owes = sum(pending, x => x.rest),
+    mine = sum(iOwe, x => x.rest);
+  return {
+    person,
+    date: today(),
+    pending,
+    paid,
+    iOwe,
+    lent: sum(all, x => x.amount),
+    paidTotal: sum(all, paidOf),
+    owes,
+    mine,
+    net: toAmount(owes - mine)
+  };
+}
+function netText(a) {
+  return a.net > 0 ? `Debes ${fmt(a.net)}` : a.net < 0 ? `Yo te debo ${fmt(-a.net)}` : "Estamos a paz y salvo";
+}
+function accountText(a, note) {
+  const block = (x, i) => [`*${i + 1}. ${x.reason}* (${fmtDate(x.date)}): ${fmt(x.amount)}`, ...x.payments.map(p => `   ${p.note}, ${fmtDate(p.date)}: -${fmt(p.amount)}`), ...(x.payments.length && x.rest ? [`   Queda: ${fmt(x.rest)}`] : [])].join("\n");
+  const out = [`*Cuenta de ${a.person}* al ${fmtDate(a.date)}\n*${netText(a)}*`];
+  if (a.pending.length) out.push("LO QUE DEBES", ...a.pending.map(block));
+  if (a.iOwe.length) out.push("LO QUE YO TE DEBO", ...a.iOwe.map(block));
+  if (a.paid.length) out.push("LO QUE YA PAGASTE", ...a.paid.map((x, i) => {
+    const one = x.payments.length === 1;
+    return one ? `${i + 1}. ${x.reason} (${fmtDate(x.date)}): ${fmt(x.amount)}, pagado el ${fmtDate(x.payments[0].date)}` : [`${i + 1}. ${x.reason} (${fmtDate(x.date)}): ${fmt(x.amount)}`, ...x.payments.map(p => `   ${p.note}, ${fmtDate(p.date)}: -${fmt(p.amount)}`)].join("\n");
+  }));
+  out.push([`Te he prestado: ${fmt(a.lent)}`, `Me has pagado: ${fmt(a.paidTotal)}`, `*${a.net >= 0 ? "Falta" : "Yo te debo"}: ${fmt(Math.abs(a.net))}*`].join("\n"));
+  if (note) out.push(note);
+  return out.join("\n\n").replace(/\u00a0/g, " ");
+}
+
+// ─── PDF ───
+const INK = [16, 36, 43],
+  GREY = [93, 117, 122],
+  RULE = [211, 222, 220],
+  GREEN = [23, 121, 74],
+  RED = [185, 58, 46],
+  YELLOW = [246, 197, 43];
+function pdfWriter(landscape) {
+  const doc = new window.jspdf.jsPDF({
+    unit: "pt",
+    format: "letter",
+    orientation: landscape ? "landscape" : "portrait"
+  });
+  const W = doc.internal.pageSize.getWidth(),
+    H = doc.internal.pageSize.getHeight(),
+    M = 44;
+  // La letra del PDF solo trae caracteres latinos: se quitan emojis y se cambian los signos raros
+  const clean = t => String(t ?? "").replace(/\u2212/g, "-").replace(/→/g, "a").replace(/[\u00a0\u202f]/g, " ").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, "-").replace(/…/g, "...").replace(/[^\x20-\x7e\u00a1-\u00ff\n]/g, "").trim();
+  const w = {
+    doc,
+    W,
+    H,
+    M,
+    y: 0,
+    onPage: null,
+    text(t, x, y, {
+      size = 10.5,
+      bold,
+      color = INK,
+      right,
+      max
+    } = {}) {
+      doc.setFont("helvetica", bold ? "bold" : "normal");
+      doc.setFontSize(size);
+      doc.setTextColor(...color);
+      let s = clean(t);
+      if (max && doc.getTextWidth(s) > max) {
+        while (s.length > 1 && doc.getTextWidth(s + "...") > max) s = s.slice(0, -1);
+        s = s.trim() + "...";
+      }
+      doc.text(s, x, y, right ? {
+        align: "right"
+      } : undefined);
+    },
+    lines(t, max, size = 10.5, bold) {
+      doc.setFont("helvetica", bold ? "bold" : "normal");
+      doc.setFontSize(size);
+      return doc.splitTextToSize(clean(t), max);
+    },
+    rule(y, color = RULE) {
+      doc.setDrawColor(...color);
+      doc.setLineWidth(.7);
+      doc.line(M, y, W - M, y);
+    },
+    room(h) {
+      if (w.y + h <= H - 46) return;
+      doc.addPage();
+      w.y = M + 6;
+      if (w.onPage) w.onPage();
+    },
+    head(title, sub, label, value) {
+      doc.setFillColor(...INK);
+      doc.rect(0, 0, W, 92, "F");
+      doc.setFillColor(...YELLOW);
+      doc.rect(0, 92, W, 4, "F");
+      w.text(title, M, 46, {
+        size: 22,
+        bold: true,
+        color: [255, 255, 255],
+        max: W - 2 * M - 190
+      });
+      w.text(sub, M, 67, {
+        size: 11,
+        color: [190, 206, 206]
+      });
+      if (value) {
+        w.text(label, W - M, 38, {
+          size: 11,
+          color: [190, 206, 206],
+          right: true
+        });
+        w.text(value, W - M, 64, {
+          size: 24,
+          bold: true,
+          color: YELLOW,
+          right: true
+        });
+      }
+      w.y = 128;
+    },
+    facts(list) {
+      const cw = (W - 2 * M) / list.length;
+      list.forEach(([l, v], i) => {
+        w.text(l, M + cw * i, w.y, {
+          size: 10,
+          color: GREY
+        });
+        w.text(v, M + cw * i, w.y + 17, {
+          size: 14,
+          bold: true
+        });
+      });
+      w.y += 56;
+    },
+    finish() {
+      const n = doc.getNumberOfPages();
+      for (let i = 1; i <= n; i++) {
+        doc.setPage(i);
+        w.text(`Página ${i} de ${n}`, W - M, H - 24, {
+          size: 9,
+          color: GREY,
+          right: true
+        });
+        w.text(`MiPlata, ${longDate(today())}`, M, H - 24, {
+          size: 9,
+          color: GREY
+        });
+      }
+      return doc.output("blob");
+    }
+  };
+  return w;
+}
+function accountPdf(a, note) {
+  const w = pdfWriter(false),
+    {
+      M,
+      W
+    } = w;
+  const xR = 122,
+    xV = W - M - 110,
+    xQ = W - M;
+  w.doc.setProperties({
+    title: `Cuenta de ${a.person}`
+  });
+  w.head(`Cuenta de ${a.person}`, `Al ${longDate(a.date)}`, a.net > 0 ? "Debes" : a.net < 0 ? "Yo te debo" : "A paz y salvo", fmt(Math.abs(a.net)));
+  w.facts([["Te he prestado", fmt(a.lent)], ["Me has pagado", fmt(a.paidTotal)], a.mine ? ["Yo te debo", fmt(a.mine)] : ["Te falta por pagar", fmt(a.owes)]]);
+  const cols = () => {
+    w.text("Fecha", M, w.y, {
+      size: 9.5,
+      color: GREY
+    });
+    w.text("Motivo", xR, w.y, {
+      size: 9.5,
+      color: GREY
+    });
+    w.text("Valor", xV, w.y, {
+      size: 9.5,
+      color: GREY,
+      right: true
+    });
+    w.text("Queda", xQ, w.y, {
+      size: 9.5,
+      color: GREY,
+      right: true
+    });
+    w.rule(w.y + 7);
+    w.y += 23;
+  };
+  const section = (title, list, total) => {
+    if (!list.length) return;
+    w.onPage = null;
+    w.room(90);
+    w.text(title, M, w.y, {
+      size: 14,
+      bold: true
+    });
+    if (total) w.text(total, xQ, w.y, {
+      size: 14,
+      bold: true,
+      right: true
+    });
+    w.y += 22;
+    cols();
+    w.onPage = cols;
+    list.forEach(x => {
+      const ls = w.lines(x.reason, xV - xR - 90, 11, true);
+      w.room(ls.length * 14 + Math.min(x.payments.length, 3) * 15 + 12);
+      w.text(fmtDate(x.date), M, w.y);
+      ls.forEach((t, i) => w.text(t, xR, w.y + i * 14, {
+        size: 11,
+        bold: true
+      }));
+      w.text(fmt(x.amount), xV, w.y, {
+        right: true
+      });
+      w.text(x.rest ? fmt(x.rest) : "Pagado", xQ, w.y, {
+        bold: true,
+        right: true,
+        color: x.rest ? INK : GREEN
+      });
+      w.y += ls.length * 14 + 2;
+      x.payments.forEach(p => {
+        w.room(16);
+        w.text(fmtDate(p.date), M, w.y, {
+          size: 10,
+          color: GREY
+        });
+        w.text(p.note, xR, w.y, {
+          size: 10,
+          color: GREY,
+          max: xV - xR - 90
+        });
+        w.text(`-${fmt(p.amount)}`, xV, w.y, {
+          size: 10,
+          color: GREEN,
+          right: true
+        });
+        w.y += 15;
+      });
+      w.rule(w.y - 5);
+      w.y += 13;
+    });
+    w.onPage = null;
+    w.y += 14;
+  };
+  section("Lo que debes", a.pending, fmt(a.owes));
+  section("Lo que yo te debo", a.iOwe, fmt(a.mine));
+  section("Lo que ya pagaste", a.paid);
+  if (note) {
+    const ls = w.lines(note, W - 2 * M - 28, 11.5);
+    w.room(ls.length * 16 + 30);
+    w.doc.setFillColor(237, 242, 241);
+    w.doc.roundedRect(M, w.y - 6, W - 2 * M, ls.length * 16 + 20, 6, 6, "F");
+    ls.forEach((t, i) => w.text(t, M + 14, w.y + 14 + i * 16, {
+      size: 11.5
+    }));
+  }
+  return w.finish();
+}
+
+// ─── Movimientos ───
+const EXPORT_TYPES = [["todo", "Todo"], ["gastos", "Gastos"], ["ingresos", "Ingresos"], ["tarjeta", "Tarjeta"], ["prestamos", "Préstamos"]];
+// Entra y sale son plata de verdad; lo comprado con la tarjeta va aparte hasta que se paga
+function exportRows(data, {
+  from,
+  to,
+  type,
+  owner
+}) {
+  const out = [];
+  const add = (date, kind, desc, cat, via, who, inn, outv, card, id) => out.push({
+    date,
+    kind,
+    desc,
+    cat,
+    via,
+    who,
+    inn: toAmount(inn),
+    out: toAmount(outv),
+    card: toAmount(card),
+    id
+  });
+  (data.incomes || []).forEach(i => add(i.date, "Ingreso", i.note || i.source, i.source, i.cuenta || i.method, i.owner, i.amount, 0, 0, i.id));
+  (data.expenses || []).forEach(e => {
+    const cc = e.method === CARD,
+      c = safeCuotas(e.cuotas),
+      who = e.paidWith || "Mío";
+    // Compra con mi tarjeta pagada con plata de otra persona: esa plata pasa a ser mía
+    if (cc && who !== "Mío" && owner !== "todos") {
+      if (owner === who) return add(e.date, "Gasto", e.desc || e.category, e.category, "Con mi tarjeta", who, 0, e.amount, 0, e.id);
+      if (owner === "Mío") return add(e.date, "Gasto", `${e.desc || e.category} (lo cubre ${who})`, e.category, "Tarjeta", "Mío", e.amount, 0, e.amount, e.id);
+    }
+    add(e.date, "Gasto", e.desc || e.category, e.category, cc ? c > 1 ? `Tarjeta, ${c} cuotas` : "Tarjeta" : e.cuenta || e.method, who, 0, cc ? 0 : e.amount, cc ? e.amount : 0, e.id);
+  });
+  (data.loans || []).forEach(l => {
+    const lent = l.type === "Yo presté",
+      cc = l.method === CARD,
+      why = l.reason ? `: ${l.reason}` : "";
+    add(l.date, "Préstamo", lent ? `Le presté a ${l.person}${why}` : `Me prestó ${l.person}${why}`, "Préstamos", cc ? "Tarjeta" : l.cuenta || "", "Mío", lent ? 0 : l.amount, lent && !cc ? l.amount : 0, cc ? l.amount : 0, l.id);
+    (l.payments || []).forEach(p => add(p.date, "Abono", lent ? `${l.person} me pagó${why}` : `Le pagué a ${l.person}${why}`, "Préstamos", p.cuenta || "", "Mío", lent ? p.amount : 0, lent ? 0 : p.amount, 0, p.id));
+  });
+  (data.cardPayments || []).forEach(p => p.kind === "pago" ? add(p.date, "Pago de tarjeta", p.note || "Pago de tarjeta", "Tarjeta", p.cuenta || "", p.paidWith || "Mío", 0, p.amount, 0, p.id) : add(p.date, "Devolución", p.note || "Devolución en tarjeta", "Tarjeta", "Tarjeta", "Mío", 0, 0, -p.amount, p.id));
+  (data.adjustments || []).forEach(a => a.account === "Tarjeta" ? add(a.date, "Ajuste", a.note || "Ajuste", "Ajustes", "Tarjeta", "Mío", 0, 0, a.amount, a.id) : add(a.date, "Ajuste", a.note || "Ajuste", "Ajustes", a.cuenta || "", a.account, Math.max(0, a.amount), Math.max(0, -a.amount), 0, a.id));
+  if (owner !== "todos") (data.transfers || []).forEach(t => {
+    const d = t.note || `De ${t.from} a ${t.to}`;
+    if (t.from === owner) add(t.date, "Transferencia", d, "Entre personas", "", owner, 0, t.amount, 0, t.id);
+    if (t.to === owner) add(t.date, "Transferencia", d, "Entre personas", "", owner, t.amount, 0, 0, t.id);
+  });
+  const is = {
+    todo: () => true,
+    gastos: r => r.kind === "Gasto",
+    ingresos: r => r.kind === "Ingreso",
+    tarjeta: r => r.card !== 0 || r.kind === "Pago de tarjeta",
+    prestamos: r => r.cat === "Préstamos"
+  }[type];
+  const mine = out.filter(r => (owner === "todos" || r.who === owner) && is(r)).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+  const rows = mine.filter(r => (!from || r.date >= from) && (!to || r.date <= to));
+  const sum = k => toAmount(rows.reduce((s, r) => s + r[k], 0));
+  // El saldo solo tiene sentido con todos los movimientos de una sola persona
+  const withBalance = type === "todo" && owner !== "todos";
+  const start = withBalance ? toAmount(mine.filter(r => from && r.date < from).reduce((s, r) => s + r.inn - r.out, 0)) : 0;
+  let bal = start;
+  if (withBalance) rows.forEach(r => r.bal = bal = toAmount(bal + r.inn - r.out));
+  const cats = {};
+  rows.filter(r => r.kind === "Gasto").forEach(r => {
+    const c = cats[r.cat] = cats[r.cat] || {
+      cat: r.cat,
+      n: 0,
+      out: 0,
+      card: 0
+    };
+    c.n++;
+    c.out = toAmount(c.out + r.out);
+    c.card = toAmount(c.card + r.card);
+  });
+  return {
+    rows,
+    inn: sum("inn"),
+    out: sum("out"),
+    card: sum("card"),
+    withBalance,
+    start,
+    end: bal,
+    cats: Object.values(cats).sort((a, b) => b.out + b.card - a.out - a.card)
+  };
+}
+const exportTitle = o => {
+  const t = {
+    todo: "Movimientos",
+    gastos: "Gastos",
+    ingresos: "Ingresos",
+    tarjeta: "Tarjeta de crédito",
+    prestamos: "Préstamos"
+  }[o.type];
+  return o.owner === "todos" ? t : o.owner === "Mío" ? `${t}, mi plata` : `${t}, plata de ${o.owner}`;
+};
+const exportRange = (o, rows) => {
+  const a = o.from || rows[0] && rows[0].date,
+    b = o.to || rows.length && rows[rows.length - 1].date;
+  return a && b ? `Del ${longDate(a)} al ${longDate(b)}` : "";
+};
+function movementsPdf(o, x) {
+  const w = pdfWriter(true),
+    {
+      M,
+      W
+    } = w;
+  w.doc.setProperties({
+    title: exportTitle(o)
+  });
+  w.head(exportTitle(o), exportRange(o, x.rows), x.withBalance ? "Saldo final" : "", x.withBalance ? fmt(x.end) : "");
+  w.facts([...(x.withBalance ? [["Saldo anterior", fmt(x.start)]] : []), ["Entró", fmt(x.inn)], ["Salió", fmt(x.out)], ...(x.card ? [["Con la tarjeta", fmt(x.card)]] : []), ["Movimientos", String(x.rows.length)]]);
+  const nums = [["Entró", "inn"], ["Salió", "out"], ...(x.card ? [["Tarjeta", "card"]] : []), ...(x.withBalance ? [["Saldo", "bal"]] : [])];
+  const nw = 78,
+    x0 = W - M - nw * (nums.length - 1);
+  const free = x0 - nw - (M + 66);
+  const xD = M + 66,
+    xC = xD + free * .52,
+    xA = xD + free * .78;
+  const cols = () => {
+    [["Fecha", M], ["Descripción", xD], ["Categoría", xC], ["Cuenta", xA]].forEach(([t, px]) => w.text(t, px, w.y, {
+      size: 9,
+      color: GREY
+    }));
+    nums.forEach(([t], i) => w.text(t, x0 + nw * i, w.y, {
+      size: 9,
+      color: GREY,
+      right: true
+    }));
+    w.rule(w.y + 6);
+    w.y += 20;
+  };
+  cols();
+  w.onPage = cols;
+  x.rows.forEach(r => {
+    w.room(17);
+    w.text(fmtDate(r.date), M, w.y, {
+      size: 9
+    });
+    w.text(r.desc, xD, w.y, {
+      size: 9,
+      max: xC - xD - 8
+    });
+    w.text(r.cat, xC, w.y, {
+      size: 9,
+      color: GREY,
+      max: xA - xC - 8
+    });
+    w.text(r.via, xA, w.y, {
+      size: 9,
+      color: GREY,
+      max: x0 - nw - xA + 8
+    });
+    nums.forEach(([, k], i) => {
+      if (k === "bal" || r[k]) w.text(fmt(r[k]), x0 + nw * i, w.y, {
+        size: 9,
+        right: true,
+        color: k === "inn" ? GREEN : INK
+      });
+    });
+    w.rule(w.y + 5);
+    w.y += 17;
+  });
+  w.onPage = null;
+  if (x.cats.length > 1) {
+    w.y += 18;
+    w.room(70);
+    w.text("Gastos por categoría", M, w.y, {
+      size: 14,
+      bold: true
+    });
+    w.y += 22;
+    x.cats.forEach(c => {
+      w.room(18);
+      w.text(c.cat, M, w.y);
+      w.text(`${c.n} ${c.n === 1 ? "gasto" : "gastos"}`, M + 220, w.y, {
+        color: GREY
+      });
+      w.text(fmt(c.out + c.card), M + 400, w.y, {
+        bold: true,
+        right: true
+      });
+      w.y += 18;
+    });
+  }
+  return w.finish();
+}
+async function movementsXlsx(o, x) {
+  const wb = new window.ExcelJS.Workbook();
+  wb.creator = "MiPlata";
+  const money = '"$" #,##0;[Red]-"$" #,##0;"$" 0',
+    H = 5;
+  const paint = (row, n) => {
+    for (let i = 1; i <= n; i++) {
+      const c = row.getCell(i);
+      c.font = {
+        bold: true,
+        color: {
+          argb: "FFFFFFFF"
+        }
+      };
+      c.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: {
+          argb: "FF10242B"
+        }
+      };
+      c.alignment = {
+        vertical: "middle"
+      };
+    }
+    row.height = 20;
+  };
+  const ws = wb.addWorksheet("Movimientos", {
+    views: [{
+      state: "frozen",
+      ySplit: H
+    }]
+  });
+  const heads = [["Fecha", 12], ["Tipo", 16], ["Descripción", 40], ["Categoría", 20], ["Cuenta", 20], ["De quién", 17], ["Entra", 15], ["Sale", 15], ["Con tarjeta", 15], ...(x.withBalance ? [["Saldo", 16]] : [])];
+  heads.forEach(([, wd], i) => ws.getColumn(i + 1).width = wd);
+  ws.getCell("A1").value = exportTitle(o);
+  ws.getCell("A1").font = {
+    bold: true,
+    size: 16
+  };
+  ws.getCell("A2").value = exportRange(o, x.rows);
+  ws.getCell("A2").font = {
+    color: {
+      argb: "FF5D757A"
+    }
+  };
+  const last = H + Math.max(1, x.rows.length);
+  ws.getCell("F3").value = "Total de lo que se ve";
+  [["G", x.inn], ["H", x.out], ["I", x.card]].forEach(([c, v]) => {
+    ws.getCell(`${c}3`).value = {
+      formula: `SUBTOTAL(109,${c}${H + 1}:${c}${last})`,
+      result: v
+    };
+    ws.getCell(`${c}3`).numFmt = money;
+  });
+  ws.getRow(3).font = {
+    bold: true
+  };
+  if (x.withBalance) {
+    ws.getCell("I2").value = "Saldo anterior";
+    ws.getCell("J2").value = x.start;
+    ws.getCell("J2").numFmt = money;
+  }
+  heads.forEach(([h], i) => ws.getRow(H).getCell(i + 1).value = h);
+  paint(ws.getRow(H), heads.length);
+  x.rows.forEach((r, i) => {
+    const n = H + 1 + i,
+      [y, m, d] = r.date.split("-").map(Number);
+    const row = ws.getRow(n);
+    row.values = [new Date(Date.UTC(y, m - 1, d)), r.kind, r.desc, r.cat, r.via, r.who === "Mío" ? "Mi plata" : r.who, r.inn || null, r.out || null, r.card || null];
+    if (x.withBalance) row.getCell(10).value = {
+      formula: `${i ? `J${n - 1}` : "$J$2"}+G${n}-H${n}`,
+      result: r.bal
+    };
+    row.getCell(1).numFmt = "dd/mm/yyyy";
+    [7, 8, 9, 10].forEach(c => row.getCell(c).numFmt = money);
+  });
+  ws.autoFilter = {
+    from: {
+      row: H,
+      column: 1
+    },
+    to: {
+      row: last,
+      column: heads.length
+    }
+  };
+  if (x.cats.length) {
+    const wc = wb.addWorksheet("Por categoría", {
+      views: [{
+        state: "frozen",
+        ySplit: 1
+      }]
+    });
+    [["Categoría", 24], ["Gastos", 10], ["Con la plata", 16], ["Con tarjeta", 16], ["Total", 16]].forEach(([h, wd], i) => {
+      wc.getColumn(i + 1).width = wd;
+      wc.getRow(1).getCell(i + 1).value = h;
+    });
+    paint(wc.getRow(1), 5);
+    const R = c => `Movimientos!$${c}$${H + 1}:$${c}$${last}`;
+    x.cats.forEach((c, i) => {
+      const n = i + 2,
+        cond = `${R("B")},"Gasto",${R("D")},A${n}`;
+      wc.getRow(n).values = [c.cat, {
+        formula: `COUNTIFS(${cond})`,
+        result: c.n
+      }, {
+        formula: `SUMIFS(${R("H")},${cond})`,
+        result: c.out
+      }, {
+        formula: `SUMIFS(${R("I")},${cond})`,
+        result: c.card
+      }, {
+        formula: `C${n}+D${n}`,
+        result: toAmount(c.out + c.card)
+      }];
+    });
+    const n = x.cats.length + 2,
+      s = k => x.cats.reduce((t, c) => t + c[k], 0);
+    wc.getRow(n).values = ["Total", ...[["B", s("n")], ["C", toAmount(s("out"))], ["D", toAmount(s("card"))], ["E", toAmount(s("out") + s("card"))]].map(([c, v]) => ({
+      formula: `SUM(${c}2:${c}${n - 1})`,
+      result: v
+    }))];
+    wc.getRow(n).font = {
+      bold: true
+    };
+    for (let i = 2; i <= n; i++) [3, 4, 5].forEach(c => wc.getRow(i).getCell(c).numFmt = money);
+  }
+  const buf = await wb.xlsx.writeBuffer();
+  return new Blob([buf], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  });
+}
+function useLib([src, hash]) {
+  const [st, setSt] = useState("cargando");
+  useEffect(() => {
+    let on = true;
+    loadScript(src, hash).then(() => on && setSt("listo"), () => on && setSt("error"));
+    return () => {
+      on = false;
+    };
+  }, [src]);
+  return st;
+}
+const NOTE_KEY = "miplata-mensaje-cuenta";
+function StatementSheet({
+  data,
+  person: p0
+}) {
+  const people = [...new Set(data.loans.filter(l => l.status === "Pendiente").map(l => l.person)), ...new Set(data.loans.map(l => l.person))].filter((p, i, a) => a.indexOf(p) === i);
+  const [person, setPerson] = useState(p0 || people[0] || "");
+  const [all, setAll] = useState("todo");
+  const [note, setNote] = useState(() => {
+    try {
+      return localStorage.getItem(NOTE_KEY) || "";
+    } catch (e) {
+      return "";
+    }
+  });
+  const lib = useLib(LIB_PDF);
+  const share = canShareFiles();
+  if (!person) return /*#__PURE__*/React.createElement(Empty, {
+    text: "Todavía no tienes préstamos registrados."
+  });
+  const a = personAccount(data, person, all === "todo");
+  const keep = v => {
+    setNote(v);
+    try {
+      localStorage.setItem(NOTE_KEY, v);
+    } catch (e) {}
+  };
+  const run = async f => {
+    try {
+      const m = await f();
+      if (m) toast(m);
+    } catch (e) {
+      toast("No se pudo crear: " + (e && e.message || e));
+    }
+  };
+  const item = x => /*#__PURE__*/React.createElement("div", {
+    className: "acc-i",
+    key: x.id
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "acc-r"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "acc-d"
+  }, fmtDate(x.date)), /*#__PURE__*/React.createElement("b", null, x.reason), /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(x.amount))), x.payments.map(p => /*#__PURE__*/React.createElement("div", {
+    className: "acc-r pay-r",
+    key: p.id
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "acc-d"
+  }, fmtDate(p.date)), /*#__PURE__*/React.createElement("span", null, p.note), /*#__PURE__*/React.createElement("span", {
+    className: "num tone-inc"
+  }, "−", fmt(p.amount)))), x.payments.length > 0 && x.rest > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "acc-r"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "acc-d"
+  }), /*#__PURE__*/React.createElement("span", null, "Queda"), /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(x.rest))));
+  return /*#__PURE__*/React.createElement("div", {
+    className: "form"
+  }, !p0 && people.length > 1 && /*#__PURE__*/React.createElement(Field, {
+    label: "¿De quién?"
+  }, /*#__PURE__*/React.createElement(Opts, {
+    options: people,
+    value: person,
+    onChange: setPerson
+  })), /*#__PURE__*/React.createElement(Field, {
+    label: "¿Qué incluye?"
+  }, /*#__PURE__*/React.createElement(Opts, {
+    options: [{
+      value: "todo",
+      label: "Lo que debe y lo que ya pagó"
+    }, {
+      value: "pend",
+      label: "Solo lo que debe"
+    }],
+    value: all,
+    onChange: setAll
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "acc",
+    tabIndex: "0",
+    role: "region",
+    "aria-label": `Cuenta de ${person}`
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "acc-net num"
+  }, netText(a)), /*#__PURE__*/React.createElement("div", {
+    className: "acc-sum"
+  }, /*#__PURE__*/React.createElement("span", null, "Te he prestado ", /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(a.lent))), /*#__PURE__*/React.createElement("span", null, "Me has pagado ", /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(a.paidTotal)))), a.pending.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("h4", null, "Lo que debes"), a.pending.map(item)), a.iOwe.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("h4", null, "Lo que yo te debo"), a.iOwe.map(item)), a.paid.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("h4", null, "Lo que ya pagaste"), a.paid.map(item))), /*#__PURE__*/React.createElement(Field, {
+    label: "Mensaje al final (opcional)"
+  }, /*#__PURE__*/React.createElement("input", {
+    className: "input",
+    value: note,
+    onChange: e => keep(e.target.value),
+    placeholder: "Ej: me puedes pagar por Nequi"
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "row2"
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "btn btn-primary btn-block",
+    disabled: lib !== "listo",
+    style: {
+      opacity: lib === "listo" ? 1 : .5
+    },
+    onClick: () => run(() => sendFile(accountPdf(a, note.trim()), fileName(`cuenta-${person}-${a.date}.pdf`), `Cuenta de ${person}`))
+  }, share ? "Enviar PDF" : "Descargar PDF"), /*#__PURE__*/React.createElement("button", {
+    className: "btn btn-block",
+    onClick: () => run(() => sendText(accountText(a, note.trim())))
+  }, share ? "Enviar texto" : "Copiar texto")), lib === "error" && /*#__PURE__*/React.createElement("p", {
+    className: "note exp"
+  }, "Para crear el PDF necesitas internet. El texto sí lo puedes enviar."));
+}
+function ExportSheet({
+  data,
+  people,
+  start
+}) {
+  const [o, setO] = useState(start);
+  const pdf = useLib(LIB_PDF),
+    xls = useLib(LIB_XLSX);
+  const x = useMemo(() => exportRows(data, o), [data, o]);
+  const t = today(),
+    p = getPeriod(t),
+    end = q => localDate(new Date(Number(q.slice(0, 4)), Number(q.slice(5, 7)), 0));
+  const ranges = [["Este mes", `${p}-01`, end(p)], ["Mes pasado", `${addMonths(p, -1)}-01`, end(addMonths(p, -1))], ["Este año", `${p.slice(0, 4)}-01-01`, `${p.slice(0, 4)}-12-31`], ["Desde el principio", "", ""]];
+  const on = ranges.find(r => r[1] === o.from && r[2] === o.to);
+  const name = ext => fileName(`${exportTitle(o)}-${o.from || "todo"}${o.to ? `-a-${o.to}` : ""}.${ext}`);
+  const run = async f => {
+    try {
+      const m = await f();
+      if (m) toast(m);
+    } catch (e) {
+      toast("No se pudo crear: " + (e && e.message || e));
+    }
+  };
+  const none = x.rows.length === 0;
+  return /*#__PURE__*/React.createElement("div", {
+    className: "form"
+  }, /*#__PURE__*/React.createElement(Field, {
+    label: "¿Qué quieres exportar?"
+  }, /*#__PURE__*/React.createElement(Opts, {
+    options: EXPORT_TYPES.map(([value, label]) => ({
+      value,
+      label
+    })),
+    value: o.type,
+    onChange: v => setO({
+      ...o,
+      type: v
+    })
+  })), /*#__PURE__*/React.createElement(Field, {
+    label: "¿De quién es la plata?"
+  }, /*#__PURE__*/React.createElement(Opts, {
+    options: [{
+      value: "todos",
+      label: "De todos"
+    }, {
+      value: "Mío",
+      label: "Mía"
+    }, ...people.map(q => ({
+      value: q,
+      label: `De ${q}`
+    }))],
+    value: o.owner,
+    onChange: v => setO({
+      ...o,
+      owner: v
+    })
+  })), /*#__PURE__*/React.createElement(Field, {
+    label: "¿De cuándo?"
+  }, /*#__PURE__*/React.createElement(Opts, {
+    options: ranges.map(r => r[0]),
+    value: on ? on[0] : "",
+    onChange: v => {
+      const r = ranges.find(q => q[0] === v);
+      setO({
+        ...o,
+        from: r[1],
+        to: r[2]
+      });
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "row2",
+    style: {
+      marginTop: 8
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    className: "input",
+    type: "date",
+    "aria-label": "Desde",
+    value: o.from,
+    onChange: e => setO({
+      ...o,
+      from: e.target.value
+    })
+  }), /*#__PURE__*/React.createElement("input", {
+    className: "input",
+    type: "date",
+    "aria-label": "Hasta",
+    value: o.to,
+    onChange: e => setO({
+      ...o,
+      to: e.target.value
+    })
+  }))), none ? /*#__PURE__*/React.createElement("p", {
+    className: "note loan"
+  }, "No hay movimientos con esos filtros.") : /*#__PURE__*/React.createElement("div", {
+    className: "acc"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "acc-r2"
+  }, /*#__PURE__*/React.createElement("span", null, "Movimientos"), /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, x.rows.length)), x.withBalance && /*#__PURE__*/React.createElement("div", {
+    className: "acc-r2"
+  }, /*#__PURE__*/React.createElement("span", null, "Saldo anterior"), /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(x.start))), /*#__PURE__*/React.createElement("div", {
+    className: "acc-r2"
+  }, /*#__PURE__*/React.createElement("span", null, "Entró"), /*#__PURE__*/React.createElement("b", {
+    className: "num tone-inc"
+  }, fmt(x.inn))), /*#__PURE__*/React.createElement("div", {
+    className: "acc-r2"
+  }, /*#__PURE__*/React.createElement("span", null, "Salió"), /*#__PURE__*/React.createElement("b", {
+    className: "num tone-exp"
+  }, fmt(x.out))), x.card !== 0 && /*#__PURE__*/React.createElement("div", {
+    className: "acc-r2"
+  }, /*#__PURE__*/React.createElement("span", null, "Con la tarjeta"), /*#__PURE__*/React.createElement("b", {
+    className: "num tone-card"
+  }, fmt(x.card))), x.withBalance && /*#__PURE__*/React.createElement("div", {
+    className: "acc-r2"
+  }, /*#__PURE__*/React.createElement("span", null, "Saldo final"), /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(x.end)))), /*#__PURE__*/React.createElement("div", {
+    className: "row2"
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "btn btn-primary btn-block",
+    disabled: none || xls !== "listo",
+    style: {
+      opacity: none || xls !== "listo" ? .5 : 1
+    },
+    onClick: () => run(async () => sendFile(await movementsXlsx(o, x), name("xlsx"), exportTitle(o)))
+  }, "Excel"), /*#__PURE__*/React.createElement("button", {
+    className: "btn btn-block",
+    disabled: none || pdf !== "listo",
+    style: {
+      opacity: none || pdf !== "listo" ? .5 : 1
+    },
+    onClick: () => run(() => sendFile(movementsPdf(o, x), name("pdf"), exportTitle(o)))
+  }, "PDF")), (pdf === "error" || xls === "error") && /*#__PURE__*/React.createElement("p", {
+    className: "note exp"
+  }, "Para crear los archivos necesitas internet."), /*#__PURE__*/React.createElement("p", {
+    className: "hint",
+    style: {
+      marginTop: 0
+    }
+  }, "No incluye lo que pasas de una cuenta tuya a otra, porque no entra ni sale plata."));
+}
+
 // ═══════════ INICIO Y TARJETA ═══════════
 // Toda la plata que hay en las manos, repartida: libre, próximo pago de la tarjeta y lo que es de otros (rayado)
 function moneySplit(stats) {
@@ -4309,7 +5293,8 @@ function DebtorsCard({
   lent,
   owed,
   onCollect,
-  onOpen
+  onOpen,
+  onStatement
 }) {
   const they = loans.filter(([, v]) => v.theyOwe > 0).sort((a, b) => b[1].theyOwe - a[1].theyOwe);
   const me = loans.filter(([, v]) => v.iOwe > 0);
@@ -4326,7 +5311,11 @@ function DebtorsCard({
   }, they.map(([p, v]) => /*#__PURE__*/React.createElement("div", {
     className: "line act",
     key: p
-  }, /*#__PURE__*/React.createElement("span", null, p), /*#__PURE__*/React.createElement("b", {
+  }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("button", {
+    className: "plain",
+    "aria-label": `Ver la cuenta de ${p}`,
+    onClick: () => onStatement(p)
+  }, p)), /*#__PURE__*/React.createElement("b", {
     className: "num"
   }, fmt(v.theyOwe)), /*#__PURE__*/React.createElement("button", {
     className: "btn small",
@@ -4339,7 +5328,10 @@ function DebtorsCard({
     className: "num tone-exp"
   }, fmt(v.iOwe))))), /*#__PURE__*/React.createElement("div", {
     className: "col-foot"
-  }, /*#__PURE__*/React.createElement("button", {
+  }, they.length > 0 && /*#__PURE__*/React.createElement("button", {
+    className: "btn",
+    onClick: () => onStatement("")
+  }, "Enviar cuenta"), /*#__PURE__*/React.createElement("button", {
     className: "link",
     onClick: onOpen
   }, "Ver préstamos")));
@@ -4486,7 +5478,8 @@ function Dashboard({
   onExpense,
   onCollect,
   onMove,
-  onFixed
+  onFixed,
+  onStatement
 }) {
   const m = trends.find(t => t.period === period) || {
     ingresos: 0,
@@ -4529,7 +5522,8 @@ function Dashboard({
     lent: stats.lentPending,
     owed: stats.owedPending,
     onCollect: onCollect,
-    onOpen: () => goto("loans")
+    onOpen: () => goto("loans"),
+    onStatement: onStatement
   })), fixed.length > 0 && /*#__PURE__*/React.createElement(FixedCard, {
     items: fixed,
     onRegister: onFixed,
@@ -5240,6 +6234,22 @@ function AppInner() {
   };
   const quick = frequentItems(data);
   const fixed = fixedStatus(data);
+  const openStatement = person => setModal({
+    type: "statement",
+    person
+  });
+  const openExport = ({
+    type,
+    period
+  }) => setModal({
+    type: "export",
+    start: {
+      type,
+      owner: "todos",
+      from: period ? `${period}-01` : "",
+      to: period ? localDate(new Date(Number(period.slice(0, 4)), Number(period.slice(5, 7)), 0)) : ""
+    }
+  });
   const openQuick = item => setModal({
     type: "quick",
     preset: item
@@ -5284,6 +6294,21 @@ function AppInner() {
         addExpense(d);
         done(`${d.desc} · ${fmt(d.amount)} guardado`);
       }
+    }));
+    if (t === "statement") sheet = /*#__PURE__*/React.createElement(Sheet, {
+      title: modal.person ? `Cuenta de ${modal.person}` : "Enviar cuenta",
+      onClose: close
+    }, /*#__PURE__*/React.createElement(StatementSheet, {
+      data: data,
+      person: modal.person
+    }));
+    if (t === "export") sheet = /*#__PURE__*/React.createElement(Sheet, {
+      title: "Exportar",
+      onClose: close
+    }, /*#__PURE__*/React.createElement(ExportSheet, {
+      data: data,
+      start: modal.start,
+      people: Object.keys(stats.custodyByPerson || {})
     }));
     if (t === "collect") sheet = /*#__PURE__*/React.createElement(Sheet, {
       title: "Me pagaron",
@@ -5597,6 +6622,7 @@ function AppInner() {
       type: "collect",
       person: p
     }),
+    onStatement: openStatement,
     onMove: () => setModal({
       type: "move"
     })
@@ -5605,7 +6631,8 @@ function AppInner() {
     period: selectedPeriod,
     periods: periods,
     setPeriod: setSelectedPeriod,
-    onOpen: openMovement
+    onOpen: openMovement,
+    onExport: openExport
   }), view === "card" && stats.cycle && /*#__PURE__*/React.createElement(CardView, {
     data: data,
     stats: stats,
@@ -5627,6 +6654,7 @@ function AppInner() {
       loanId: l.id,
       full: true
     }),
+    onStatement: openStatement,
     onCollect: p => setModal({
       type: "collect",
       person: p
@@ -5665,6 +6693,7 @@ function AppInner() {
       item: f
     }),
     onReconcile: reconcile,
+    onExportFiles: openExport,
     onAccounts: acc => saveData({
       ...data,
       accounts: acc
