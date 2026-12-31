@@ -5,12 +5,13 @@ App personal de finanzas para llevar en un solo lugar mis ingresos, gastos, pré
 ## Qué hace
 
 - **La franja de Inicio:** toda la plata que hay en las cuentas, dividida en lo que está libre, lo que se lleva el próximo pago de la tarjeta y lo que es de otras personas (rayado).
-- **Mi dinero vs. dinero en custodia.** Separa la plata que es mía de la que otras personas me dan a guardar (por ejemplo, la de mi mamá o la de un grupo). Un gasto puede pagarse con dinero propio o con el de alguien más, y se descuenta de quien corresponde.
+- **Mi dinero vs. dinero en custodia.** Separa la plata que es mía de la que otras personas me dan a guardar (por ejemplo, la de mi mamá o la de un grupo). Un gasto puede pagarse con dinero propio o con el de alguien más, y se descuenta de quien corresponde. La app avisa si a esa persona no le alcanza lo que tiene guardado.
+- **Plata de una persona:** al tocar *De Mamá* (o de quien sea) en la franja de Inicio se ve de dónde salió y en qué se fue lo que le guardo, con el saldo después de cada movimiento.
 - **Registro rápido:** en Inicio y en el botón + salen los gastos que más se repiten en los últimos 90 días (Didi, Uber…). Solo se escribe el valor; la categoría y la forma de pago ya vienen puestas.
 - **Saldo por cuenta:** cada movimiento dice de qué cuenta salió o a cuál llegó (Nequi, RappiCuenta, bolsillos, efectivo), y Inicio muestra cuánto hay en cada una. *Mover entre cuentas* pasa plata de una a otra sin cambiar el total.
 - **Pagos fijos:** lo que se paga cada mes, con su día y valor. Inicio muestra los que faltan y se marcan solos al registrar un gasto con ese nombre.
 - **Ingresos por fuente:** trabajo, Airbnb y otros.
-- **Gastos por categoría**, con búsqueda en todos los movimientos y filtros por tipo.
+- **Gastos por categoría**, con búsqueda en todos los movimientos y filtros por tipo. En *Movimientos* también salen los préstamos y los abonos.
 - **Tarjeta de crédito.**
   - Cada compra se registra como un gasto con su categoría real y su número de cuotas.
   - Las cuotas siguen el corte del banco (día 20): una compra hecha del 20 en adelante cobra su primera cuota en el corte del mes siguiente. El día se cambia en `CARD_CUT_DAY`, en `index.html`.
@@ -20,9 +21,10 @@ App personal de finanzas para llevar en un solo lugar mis ingresos, gastos, pré
   - La app muestra la deuda total, que debe coincidir con el "saldo utilizado" del banco.
 - **Préstamos** (presté / me prestaron) con abonos parciales editables. Un préstamo puede marcarse como pagado con la tarjeta.
 - **Me pagaron:** el pago de una persona se reparte solo entre lo que debe, de lo más viejo a lo más nuevo. Lo que sobra se guarda como regalo o como custodia.
-- **Enviar cuenta:** arma la cuenta de una persona con cada préstamo, su motivo, los abonos con fecha y lo que queda. Se envía como PDF o como texto para WhatsApp (en el computador se descarga o se copia).
+- **Pagar una deuda con plata guardada:** si a quien debe le guardo plata, al registrar el pago se puede elegir *De lo que le guardo*. Baja su custodia, salda la deuda y no cambia el saldo de ninguna cuenta. Es un solo registro: si se borra el abono, la plata vuelve a su custodia.
+- **Enviar cuenta:** arma la cuenta de una persona con cada préstamo, su motivo, los abonos con fecha, lo que queda y lo que le tengo guardado. Se envía como PDF o como texto para WhatsApp (en el computador se descarga o se copia).
 - **Exportar movimientos:** a Excel o PDF, por fechas, por tipo y según de quién es la plata. Con la plata de una sola persona incluye el saldo después de cada movimiento.
-- **Dividir un gasto:** al registrar un gasto se puede indicar que alguien debe una parte; se crea el gasto propio y el préstamo automáticamente.
+- **Dividir un gasto:** la parte de la otra persona puede quedar como deuda (se crea el préstamo) o salir de lo que le guardo (se registra como gasto con su plata). Si lo guardado no alcanza, el resto queda como deuda.
 - **Cuadre de cuentas:** se escriben los saldos reales de cada cuenta y la deuda real de la tarjeta. La app muestra en qué cuenta está la diferencia y permite crear un ajuste visible para dejarla igual a la realidad.
 - **Tendencias** mes a mes (ingresos, gastos y balance), tema claro/oscuro y diseño adaptado a celular.
 

@@ -354,6 +354,7 @@ textarea.input { font-family: ui-monospace, monospace; font-size: 13px; resize: 
   .grab { display: block; width: 40px; height: 4px; border-radius: 99px; background: var(--line-2); margin: 0 auto 12px; }
   .feed-tools { flex-direction: column; align-items: stretch; } .search { flex: none; }
   .seg { display: flex; } .seg button { flex: 1; padding: 9px 5px; }
+  .feed-tools .seg { display: grid; grid-template-columns: repeat(3, 1fr); }
   .toast { bottom: calc(86px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
@@ -560,6 +561,8 @@ function toast(msg) {
 const STORAGE_KEY = "finance-tracker-data";
 const DEFAULT_CATEGORIES = ["Alimentación", "Domicilios", "Cervezas y licor", "Transporte", "Servicios", "Entretenimiento", "Salud", "Educación", "Ropa", "Hogar", "Tecnología", "Mascotas", "Suscripciones", "Viaje", "Regalos", "Deudas e intereses", "Otro"];
 const CARD = "Tarjeta crédito";
+// Un abono con esta "cuenta" salió de lo que le guardo a la persona: baja su custodia y no toca mis cuentas
+const HELD = "Plata guardada";
 const SOURCES = ["Data Engineering", "Airbnb", "Otro"];
 const PAYMENT_METHODS = ["Efectivo", "Transferencia", "Tarjeta débito", "Tarjeta crédito", "App", "Otro"];
 const now = new Date();
@@ -716,6 +719,9 @@ function sanitizeData(raw) {
       status: l.status === "Pagado" ? "Pagado" : "Pendiente",
       paidDate: typeof l.paidDate === "string" ? l.paidDate : "",
       method: l.method === "Tarjeta crédito" ? "Tarjeta crédito" : "",
+      ...(safeCuotas(l.cuotas) > 1 ? {
+        cuotas: safeCuotas(l.cuotas)
+      } : {}),
       ...cta(l),
       payments: arr(l.payments).filter(p => p && typeof p === "object").map(p => ({
         id: id(p.id),
@@ -802,6 +808,7 @@ const safeCuotas = v => {
 };
 const loanPaid = loan => (Array.isArray(loan?.payments) ? loan.payments : []).reduce((s, p) => s + num(p?.amount), 0);
 const loanRemaining = loan => num(loan?.amount) - loanPaid(loan);
+const loanFromHeld = loan => loan?.type === "Yo presté" ? (loan.payments || []).filter(p => p.cuenta === HELD).reduce((s, p) => s + num(p.amount), 0) : 0;
 const getPeriod = date => typeof date === "string" && date.length >= 7 ? date.substring(0, 7) : "";
 const fmtDate = date => {
   if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return date || "—";
@@ -879,10 +886,10 @@ function computeBalances(data) {
   const lent = loans.filter(l => l.type === "Yo presté"),
     borrowed = loans.filter(l => l.type === "Me prestaron");
   const myMoney = sum(inc.filter(i => i.owner === "Mío"), i => i.amount) - sum(exp.filter(e => mine(e.paidWith) && e.method !== CARD), e => e.amount) + sum(exp.filter(e => !mine(e.paidWith) && e.method === CARD), e => e.amount) - sum(lent.filter(cashLoan), l => l.amount) + sum(lent, loanPaid) + sum(borrowed, l => l.amount) - sum(borrowed, loanPaid) + sum(tr.filter(t => t.to === "Mío"), t => t.amount) - sum(tr.filter(t => t.from === "Mío"), t => t.amount) - sum(cps.filter(p => p.kind === "pago" && mine(p.paidWith)), p => p.amount) + sum(adj.filter(a => a.account === "Mío"), a => a.amount);
-  const holders = new Set([...inc.filter(i => i.owner !== "Mío").map(i => i.owner), ...adj.map(a => a.account).filter(a => a !== "Mío" && a !== "Tarjeta"), ...cps.filter(p => p.kind === "pago" && !mine(p.paidWith)).map(p => p.paidWith)]);
+  const holders = new Set([...inc.filter(i => i.owner !== "Mío").map(i => i.owner), ...tr.flatMap(t => [t.from, t.to]).filter(a => a && a !== "Mío"), ...exp.filter(e => !mine(e.paidWith)).map(e => e.paidWith), ...loans.filter(l => loanFromHeld(l) > 0).map(l => l.person), ...adj.map(a => a.account).filter(a => a !== "Mío" && a !== "Tarjeta"), ...cps.filter(p => p.kind === "pago" && !mine(p.paidWith)).map(p => p.paidWith)]);
   const custodyByPerson = {};
   holders.forEach(p => {
-    custodyByPerson[p] = sum(inc.filter(i => i.owner === p), i => i.amount) - sum(exp.filter(e => e.paidWith === p), e => e.amount) - sum(tr.filter(t => t.from === p), t => t.amount) + sum(tr.filter(t => t.to === p), t => t.amount) - sum(cps.filter(c => c.kind === "pago" && c.paidWith === p), c => c.amount) + sum(adj.filter(a => a.account === p), a => a.amount);
+    custodyByPerson[p] = sum(inc.filter(i => i.owner === p), i => i.amount) - sum(exp.filter(e => e.paidWith === p), e => e.amount) - sum(tr.filter(t => t.from === p), t => t.amount) + sum(tr.filter(t => t.to === p), t => t.amount) - sum(cps.filter(c => c.kind === "pago" && c.paidWith === p), c => c.amount) + sum(adj.filter(a => a.account === p), a => a.amount) - sum(loans.filter(l => l.person === p), loanFromHeld);
   });
   const inCard = x => !start || x.date > start;
   const cardDebt = sum(adj.filter(a => a.account === "Tarjeta"), a => a.amount) + sum(exp.filter(e => e.method === CARD && inCard(e)), e => e.amount) + sum(lent.filter(l => l.method === CARD && inCard(l)), l => l.amount) - sum(cps.filter(inCard), p => p.amount);
@@ -903,7 +910,7 @@ function computeAccounts(data) {
   (data.accounts || []).forEach(a => bal[a] = 0);
   Object.entries(data.accountStart).forEach(([a, v]) => bal[a] = num(v));
   const add = (a, v) => {
-    if (a) bal[a] = num(bal[a]) + num(v);
+    if (a && a !== HELD) bal[a] = num(bal[a]) + num(v);
   };
   (data.incomes || []).forEach(i => add(i.cuenta, i.amount));
   (data.expenses || []).filter(e => e.method !== CARD).forEach(e => add(e.cuenta, -e.amount));
@@ -1053,13 +1060,13 @@ function computeTrends(data) {
     const p = getPeriod(i.date);
     if (p) M(p).ingresos += num(i.amount);
   });
-  (data.expenses || []).filter(e => mine(e.paidWith)).forEach(e => {
+  (data.expenses || []).forEach(e => {
     const p = getPeriod(e.date);
     if (!p) return;
-    if (e.method === CARD) {
-      M(p).compraTarjeta += num(e.amount);
-      if (inCard(e)) M(p).cardDelta += num(e.amount);
-    } else M(p).gastos += num(e.amount);
+    // Lo comprado con mi tarjeta se debe igual, aunque lo cubra la plata de otra persona
+    if (e.method === CARD && inCard(e)) M(p).cardDelta += num(e.amount);
+    if (!mine(e.paidWith)) return;
+    if (e.method === CARD) M(p).compraTarjeta += num(e.amount);else M(p).gastos += num(e.amount);
   });
   (data.loans || []).filter(l => l.method === CARD && inCard(l)).forEach(l => {
     const p = getPeriod(l.date);
@@ -1544,7 +1551,8 @@ function ExpenseForm({
   accounts,
   catByDesc,
   onSubmit,
-  onDelete
+  onDelete,
+  held
 }) {
   const [f, setF] = useState(() => {
     const i = edit || preset;
@@ -1575,12 +1583,24 @@ function ExpenseForm({
   const [split, setSplit] = useState({
     on: false,
     person: "",
-    amount: ""
+    amount: "",
+    held: false
   });
   const isCC = f.method === CARD;
   const pay = isCC ? CARD : f.cuenta;
   const ok = Number(f.amount) > 0 && f.desc.trim() && f.category;
-  const splitOk = !split.on || split.person.trim() && Number(split.amount) > 0 && Number(split.amount) < Number(f.amount);
+  const who = split.person.trim(),
+    samePayer = split.on && who !== "" && who === f.paidWith;
+  const splitOk = !split.on || who && !samePayer && Number(split.amount) > 0 && Number(split.amount) < Number(f.amount);
+  // La parte de la otra persona puede salir de lo que le guardo; si no alcanza, el resto queda como deuda
+  const theirs = heldOf(held, who),
+    part = toAmount(split.amount),
+    useHeld = split.on && split.held && theirs > 0;
+  const fromHeld = useHeld ? Math.min(part, theirs) : 0,
+    owed = toAmount(part - fromHeld);
+  // Al editar, lo que este mismo gasto ya había descontado vuelve a estar disponible
+  const payerHas = f.paidWith === "Mío" ? 0 : num((held || {})[f.paidWith]) + (edit && edit.paidWith === f.paidWith ? num(edit.amount) : 0),
+    payerLeft = toAmount(payerHas - num(f.amount));
   const setDesc = v => {
     const c = (catByDesc || {})[normDesc(v)];
     setF(c && (f.auto || !f.category) ? {
@@ -1594,13 +1614,12 @@ function ExpenseForm({
   };
   const submit = () => {
     if (!ok || !splitOk) return;
-    const total = toAmount(f.amount),
-      part = split.on ? toAmount(split.amount) : 0;
+    const total = toAmount(f.amount);
     onSubmit({
       date: f.date,
       desc: f.desc.trim(),
       category: f.category,
-      amount: toAmount(total - part),
+      amount: toAmount(total - (split.on ? part : 0)),
       method: f.method,
       cuenta: isCC || legacy ? "" : f.cuenta,
       paidWith: f.paidWith || "Mío",
@@ -1609,8 +1628,9 @@ function ExpenseForm({
         fixedId: f.fixedId
       } : {})
     }, split.on ? {
-      person: split.person.trim(),
-      amount: part
+      person: who,
+      held: fromHeld,
+      owed
     } : null);
   };
   const cuota = isCC && Number(f.amount) > 0 ? Math.round(Number(f.amount) / safeCuotas(f.cuotas)) : 0;
@@ -1704,7 +1724,7 @@ function ExpenseForm({
   }, "No reduce tu dinero disponible: se suma a la tarjeta.", cuota > 0 && safeCuotas(f.cuotas) > 1 && /*#__PURE__*/React.createElement(React.Fragment, null, " Cuota mensual: ", /*#__PURE__*/React.createElement("b", {
     className: "num"
   }, fmt(cuota)), " × ", safeCuotas(f.cuotas), "."))), !edit && /*#__PURE__*/React.createElement(Field, {
-    label: "¿Alguien te debe una parte?"
+    label: "¿Lo divides con alguien?"
   }, /*#__PURE__*/React.createElement(Opts, {
     options: [{
       value: "no",
@@ -1747,13 +1767,36 @@ function ExpenseForm({
       ...split,
       amount: v
     })
-  }), Number(f.amount) > 0 && Number(split.amount) > 0 && /*#__PURE__*/React.createElement("div", {
+  }), theirs > 0 && !samePayer && /*#__PURE__*/React.createElement(Field, {
+    label: `¿De dónde sale la parte de ${who}?`
+  }, /*#__PURE__*/React.createElement(Opts, {
+    options: [{
+      value: "debe",
+      label: "Me la queda debiendo"
+    }, {
+      value: "held",
+      label: `De lo que le guardo · ${fmt(theirs)}`
+    }],
+    value: split.held ? "held" : "debe",
+    onChange: v => setSplit({
+      ...split,
+      held: v === "held"
+    })
+  })), samePayer ? /*#__PURE__*/React.createElement("div", {
+    className: "note exp"
+  }, "Marcaste que todo se paga con dinero de ", who, ". Para dividirlo, abajo elige «Mío».") : Number(f.amount) > 0 && part > 0 && (part >= Number(f.amount) ? /*#__PURE__*/React.createElement("div", {
+    className: "note exp"
+  }, "La parte de ", who || "esa persona", " debe ser menor que el total.") : /*#__PURE__*/React.createElement("div", {
     className: "note inc"
   }, "Tu gasto queda en ", /*#__PURE__*/React.createElement("b", {
     className: "num"
-  }, fmt(Number(f.amount) - Number(split.amount))), " y ", split.person || "esa persona", " te queda debiendo ", /*#__PURE__*/React.createElement("b", {
+  }, fmt(Number(f.amount) - part)), fromHeld > 0 ? /*#__PURE__*/React.createElement(React.Fragment, null, ". De lo que le guardas a ", who, " salen ", /*#__PURE__*/React.createElement("b", {
     className: "num"
-  }, fmt(Number(split.amount))), "."))), /*#__PURE__*/React.createElement(Field, {
+  }, fmt(fromHeld)), owed > 0 ? /*#__PURE__*/React.createElement(React.Fragment, null, " y te queda debiendo ", /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(owed))) : ` y le quedan ${fmt(theirs - fromHeld)}`) : /*#__PURE__*/React.createElement(React.Fragment, null, " y ", who || "esa persona", " te queda debiendo ", /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(part))), ".")))), /*#__PURE__*/React.createElement(Field, {
     label: "Pagado con dinero de"
   }, /*#__PURE__*/React.createElement(Opts, {
     options: ["Mío", ...people.filter(p => p !== "Mío")],
@@ -1763,11 +1806,11 @@ function ExpenseForm({
       paidWith: v
     })
   }), f.paidWith !== "Mío" && /*#__PURE__*/React.createElement("div", {
-    className: "note loan",
+    className: "note " + (payerLeft < 0 ? "exp" : "loan"),
     style: {
       marginTop: 8
     }
-  }, "Se descontará de la custodia de ", f.paidWith, ".")), /*#__PURE__*/React.createElement(Field, {
+  }, payerLeft < 0 ? `${f.paidWith} solo tiene ${fmt(Math.max(0, payerHas))} guardados contigo: faltarían ${fmt(-payerLeft)}.` : `Se descuenta de lo que le guardas a ${f.paidWith}. Le quedarían ${fmt(payerLeft)}.`)), /*#__PURE__*/React.createElement(Field, {
     label: "Fecha"
   }, /*#__PURE__*/React.createElement("input", {
     className: "input",
@@ -1816,6 +1859,8 @@ function LoanForm({
   });
   const lent = f.type === "Yo presté";
   const card = lent && f.method === CARD;
+  // Si ya abonó con plata guardada, cambiar la persona le descontaría a otra
+  const locked = !!edit && loanFromHeld(edit) > 0;
   const ok = Number(f.amount) > 0 && f.person.trim();
   const submit = () => {
     if (ok) onSubmit({
@@ -1830,7 +1875,9 @@ function LoanForm({
   };
   return /*#__PURE__*/React.createElement("div", {
     className: "form"
-  }, /*#__PURE__*/React.createElement(Field, {
+  }, locked ? /*#__PURE__*/React.createElement("div", {
+    className: "note loan"
+  }, "Le prestaste a ", /*#__PURE__*/React.createElement("b", null, f.person), ". Como ya abonó con su plata guardada, la persona no se puede cambiar.") : /*#__PURE__*/React.createElement(Field, {
     label: "Tipo"
   }, /*#__PURE__*/React.createElement(Opts, {
     options: [{
@@ -1853,7 +1900,7 @@ function LoanForm({
       ...f,
       amount: v
     })
-  })), /*#__PURE__*/React.createElement(Field, {
+  })), !locked && /*#__PURE__*/React.createElement(Field, {
     label: "Persona"
   }, /*#__PURE__*/React.createElement(PersonPicker, {
     people: people,
@@ -2172,6 +2219,7 @@ function PaymentForm({
   loan,
   full,
   accounts,
+  held,
   onSubmit
 }) {
   const remaining = toAmount(loanRemaining(loan));
@@ -2183,7 +2231,11 @@ function PaymentForm({
     cuenta: lastAccount(accounts)
   });
   const amt = Number(f.amount);
-  const ok = amt > 0;
+  const has = lent ? heldOf(held, loan.person) : 0,
+    fromHeld = f.cuenta === HELD;
+  const pays = Math.min(toAmount(amt), remaining),
+    short = fromHeld && pays > has;
+  const ok = amt > 0 && !short;
   return /*#__PURE__*/React.createElement("div", {
     className: "form"
   }, /*#__PURE__*/React.createElement("div", {
@@ -2212,14 +2264,19 @@ function PaymentForm({
   }), amt >= remaining && amt > 0 && /*#__PURE__*/React.createElement("div", {
     className: "note inc"
   }, "Con este abono el préstamo queda saldado."), /*#__PURE__*/React.createElement(Field, {
-    label: lent ? "¿A qué cuenta llegó?" : "¿De qué cuenta salió?"
+    label: has > 0 ? "¿Cómo te pagó?" : lent ? "¿A qué cuenta llegó?" : "¿De qué cuenta salió?"
   }, /*#__PURE__*/React.createElement(AccountPicker, {
     accounts: accounts,
+    held: has,
     value: f.cuenta,
     onChange: v => setF({
       ...f,
       cuenta: v
     })
+  }), fromHeld && /*#__PURE__*/React.createElement(HeldNote, {
+    person: loan.person,
+    has: has,
+    pays: pays
   })), /*#__PURE__*/React.createElement("div", {
     className: "row2"
   }, /*#__PURE__*/React.createElement(Field, {
@@ -2250,14 +2307,17 @@ function PaymentForm({
     },
     onClick: () => ok && onSubmit({
       date: f.date,
-      amount: Math.min(toAmount(amt), remaining),
-      note: f.note || "Abono",
+      amount: pays,
+      note: f.note || (fromHeld ? "Con plata guardada" : "Abono"),
       cuenta: f.cuenta
     })
   }, "Guardar abono"));
 }
 function ManagePayments({
   loan,
+  accounts,
+  held,
+  legacy,
   onEdit,
   onDelete
 }) {
@@ -2265,8 +2325,10 @@ function ManagePayments({
   const [draft, setDraft] = useState({
     date: "",
     amount: "",
-    note: ""
+    note: "",
+    cuenta: ""
   });
+  const lent = loan.type === "Yo presté";
   const [askDel, setAskDel] = useState(null);
   const pays = [...(loan.payments || [])].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
   return /*#__PURE__*/React.createElement("div", {
@@ -2289,7 +2351,11 @@ function ManagePayments({
     text: "Este préstamo no tiene abonos."
   }), /*#__PURE__*/React.createElement("div", {
     className: "list"
-  }, pays.map(p => /*#__PURE__*/React.createElement("div", {
+  }, pays.map(p => {
+    // Lo que este abono ya había descontado vuelve a estar disponible al corregirlo
+    const has = lent ? toAmount(heldOf(held, loan.person, p.cuenta === HELD ? p.amount : 0)) : 0;
+    const short = draft.cuenta === HELD && toAmount(draft.amount) > has;
+    return /*#__PURE__*/React.createElement("div", {
     key: p.id,
     style: {
       padding: "12px 14px",
@@ -2324,6 +2390,18 @@ function ManagePayments({
       ...draft,
       note: e.target.value
     })
+  })), !legacy(p) && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(AccountPicker, {
+    accounts: accounts,
+    held: has,
+    value: draft.cuenta,
+    onChange: v => setDraft({
+      ...draft,
+      cuenta: v
+    })
+  }), draft.cuenta === HELD && /*#__PURE__*/React.createElement(HeldNote, {
+    person: loan.person,
+    has: has,
+    pays: toAmount(draft.amount)
   })), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
@@ -2338,17 +2416,20 @@ function ManagePayments({
     onClick: () => setEditing(null)
   }, "Cancelar"), /*#__PURE__*/React.createElement("button", {
     className: "btn btn-primary",
+    disabled: short,
     style: {
       flex: 1,
-      justifyContent: "center"
+      justifyContent: "center",
+      opacity: short ? .5 : 1
     },
     onClick: () => {
       const a = toAmount(draft.amount);
-      if (a > 0) {
+      if (a > 0 && !short) {
         onEdit(p.id, {
           date: draft.date,
           amount: a,
-          note: draft.note || "Abono"
+          note: draft.note || "Abono",
+          cuenta: draft.cuenta
         });
         setEditing(null);
       }
@@ -2390,7 +2471,7 @@ function ManagePayments({
     }
   }, fmt(p.amount)), /*#__PURE__*/React.createElement("div", {
     className: "mmeta"
-  }, fmtDate(p.date), " · ", p.note || "Abono")), /*#__PURE__*/React.createElement("button", {
+  }, [fmtDate(p.date), p.note || "Abono", p.cuenta === HELD && p.note === "Con plata guardada" ? "" : p.cuenta].filter(Boolean).join(" · "))), /*#__PURE__*/React.createElement("button", {
     className: "icon-btn",
     "aria-label": "Editar abono",
     onClick: () => {
@@ -2398,7 +2479,8 @@ function ManagePayments({
       setDraft({
         date: p.date,
         amount: amtStr(p.amount),
-        note: p.note || ""
+        note: p.note || "",
+        cuenta: p.cuenta || ""
       });
     }
   }, /*#__PURE__*/React.createElement(Icon, {
@@ -2412,7 +2494,8 @@ function ManagePayments({
     onClick: () => setAskDel(p.id)
   }, /*#__PURE__*/React.createElement(Icon, {
     name: "x"
-  })))))), /*#__PURE__*/React.createElement("div", {
+  }))));
+  })), /*#__PURE__*/React.createElement("div", {
     className: "hint"
   }, "Si al corregir un abono ya no se cubre el total, el préstamo vuelve a «Pendiente» automáticamente."));
 }
@@ -2451,16 +2534,35 @@ function QuickAdd({
   }, ic), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, t), /*#__PURE__*/React.createElement("br", null), /*#__PURE__*/React.createElement("span", null, d))))));
 }
 
+// Lo que le guardo a una persona (0 si es menos de un peso). "back" suma lo que se está corrigiendo
+const heldOf = (held, person, back = 0) => {
+  const v = Math.floor((num((held || {})[person]) + num(back)) * 100 + 1e-6) / 100;
+  return v >= 1 ? v : 0;
+};
+const HeldNote = ({
+  person,
+  has,
+  pays
+}) => /*#__PURE__*/React.createElement("div", {
+  className: "note " + (pays > has ? "exp" : "inc"),
+  style: {
+    marginTop: 8
+  }
+}, pays > has ? `A ${person} solo le guardas ${fmt(has)}.` : `Se descuenta de lo que le guardas a ${person} y le quedan ${fmt(has - pays)}. Tus cuentas no cambian.`);
 // Elegir con qué se pagó (tarjeta o cuenta) o a qué cuenta llegó la plata
 function AccountPicker({
   accounts,
   value,
   onChange,
-  card
+  card,
+  held
 }) {
   const opts = [...(card ? [{
     value: CARD,
     label: "💳 Tarjeta de crédito"
+  }] : []), ...(held > 0 ? [{
+    value: HELD,
+    label: `🔒 De lo que le guardo · ${fmt(held)}`
   }] : []), ...accounts.map(a => ({
     value: a,
     label: a
@@ -2589,7 +2691,9 @@ function TransferSheet({
 function CollectForm({
   loans,
   person: initial0,
+  start,
   accounts,
+  held,
   onSubmit
 }) {
   const pend = loans.filter(l => l.type === "Yo presté" && l.status === "Pendiente" && loanRemaining(l) > 0);
@@ -2599,7 +2703,8 @@ function CollectForm({
     amount: "",
     cuenta: lastAccount(accounts),
     date: today(),
-    extra: ""
+    extra: "",
+    ...start
   });
   const mine = pend.filter(l => l.person === f.person).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
   const owes = toAmount(mine.reduce((s, l) => s + loanRemaining(l), 0));
@@ -2607,7 +2712,14 @@ function CollectForm({
     parts,
     left
   } = allocatePayment(mine, toAmount(f.amount));
-  const ok = f.person && Number(f.amount) > 0 && (left <= 0 || f.extra);
+  // También puede pagar con lo que le guardo: baja su custodia y mis cuentas quedan igual
+  const has = heldOf(held, f.person),
+    cuenta = f.cuenta === HELD && !has ? lastAccount(accounts) : f.cuenta,
+    fromHeld = cuenta === HELD;
+  const pays = toAmount(f.amount),
+    short = fromHeld && pays > has,
+    over = fromHeld && !short && left > 0;
+  const ok = f.person && pays > 0 && (fromHeld ? !short && !over : left <= 0 || f.extra);
   if (!people.length) return /*#__PURE__*/React.createElement(Empty, {
     title: "Nadie te debe",
     text: "No hay préstamos pendientes para abonar."
@@ -2624,7 +2736,7 @@ function CollectForm({
       person: v
     })
   })), f.person && /*#__PURE__*/React.createElement(Field, {
-    label: "¿Cuánto te dio?"
+    label: "¿Cuánto te pagó?"
   }, /*#__PURE__*/React.createElement(AmountInput, {
     value: f.amount,
     onChange: v => setF({
@@ -2640,7 +2752,10 @@ function CollectForm({
     options: [{
       value: amtStr(owes),
       label: `Todo lo que debe · ${fmt(owes)}`
-    }],
+    }, ...(fromHeld && has < owes ? [{
+      value: amtStr(has),
+      label: `Todo lo guardado · ${fmt(has)}`
+    }] : [])],
     value: f.amount,
     onChange: v => setF({
       ...f,
@@ -2656,7 +2771,7 @@ function CollectForm({
     key: p.id
   }, /*#__PURE__*/React.createElement("span", null, p.reason || "Préstamo", " · ", fmtDate(p.date), p.done ? " · saldado" : ` · quedan ${fmt(p.rest)}`), /*#__PURE__*/React.createElement("b", {
     className: "num"
-  }, fmt(p.amount))))), left > 0 && /*#__PURE__*/React.createElement(Field, {
+  }, fmt(p.amount))))), left > 0 && !fromHeld && /*#__PURE__*/React.createElement(Field, {
     label: `Sobran ${fmt(left)}. ¿Qué son?`
   }, /*#__PURE__*/React.createElement(Opts, {
     options: [{
@@ -2672,14 +2787,24 @@ function CollectForm({
       extra: v
     })
   })), /*#__PURE__*/React.createElement(Field, {
-    label: "¿A qué cuenta llegó?"
+    label: has > 0 ? "¿Cómo te pagó?" : "¿A qué cuenta llegó?"
   }, /*#__PURE__*/React.createElement(AccountPicker, {
     accounts: accounts,
-    value: f.cuenta,
+    held: has,
+    value: cuenta,
     onChange: v => setF({
       ...f,
       cuenta: v
     })
+  }), over ? /*#__PURE__*/React.createElement("div", {
+    className: "note exp",
+    style: {
+      marginTop: 8
+    }
+  }, f.person, " solo te debe ", fmt(owes), ".") : fromHeld && /*#__PURE__*/React.createElement(HeldNote, {
+    person: f.person,
+    has: has,
+    pays: pays
   })), /*#__PURE__*/React.createElement(Field, {
     label: "Fecha"
   }, /*#__PURE__*/React.createElement("input", {
@@ -2698,7 +2823,7 @@ function CollectForm({
     },
     onClick: () => ok && onSubmit({
       person: f.person,
-      cuenta: f.cuenta,
+      cuenta,
       date: f.date,
       parts,
       left,
@@ -3099,7 +3224,7 @@ function buildMovements(data) {
       sign: -1,
       title: e.desc || e.category,
       icon: CAT_EMOJI[e.category] || "🧾",
-      meta: [e.category, cc ? safeCuotas(e.cuotas) > 1 ? `tarjeta a ${safeCuotas(e.cuotas)} cuotas` : "tarjeta" : e.cuenta || e.method, e.paidWith && e.paidWith !== "Mío" ? `con dinero de ${e.paidWith}` : null].filter(Boolean).join(", "),
+      meta: [e.paidWith && e.paidWith !== "Mío" ? `Plata de ${e.paidWith}` : null, e.category, cc ? safeCuotas(e.cuotas) > 1 ? `tarjeta a ${safeCuotas(e.cuotas)} cuotas` : "tarjeta" : e.cuenta || e.method].filter(Boolean).join(", "),
       sub: cc && safeCuotas(e.cuotas) > 1 ? `${fmt(cuotaAmount(e))}/mes` : null,
       tone: cc ? "card" : "exp",
       text: `${e.desc} ${e.category} ${e.method} ${e.paidWith} ${e.cuenta || ""}`
@@ -3131,6 +3256,35 @@ function buildMovements(data) {
     tone: "card",
     text: `pago tarjeta ${p.note} ${p.paidWith}`
   }));
+  (data.loans || []).forEach(l => {
+    const lent = l.type === "Yo presté";
+    out.push({
+      kind: "loan",
+      id: l.id,
+      date: l.date,
+      raw: l,
+      amount: l.amount,
+      sign: lent ? -1 : 1,
+      title: lent ? `Le prestaste a ${l.person}` : `Te prestó ${l.person}`,
+      icon: "🤝",
+      meta: [l.reason, l.method === CARD ? "tarjeta" : l.cuenta].filter(Boolean).join(", ") || "Préstamo",
+      tone: "loan",
+      text: `préstamo prestamo ${l.person} ${l.reason} ${l.method} ${l.cuenta || ""}`
+    });
+    (l.payments || []).forEach(p => out.push({
+      kind: "payment",
+      id: p.id,
+      date: p.date,
+      raw: l,
+      amount: p.amount,
+      sign: p.cuenta === HELD ? 0 : lent ? 1 : -1,
+      title: lent ? `${l.person} te pagó` : `Le pagaste a ${l.person}`,
+      icon: "💰",
+      meta: [l.reason, p.cuenta === HELD ? "de su plata guardada" : p.cuenta].filter(Boolean).join(", ") || p.note || "Abono",
+      tone: p.cuenta === HELD ? "cust" : "loan",
+      text: `abono pago ${l.person} ${l.reason} ${p.note} ${p.cuenta || ""}`
+    }));
+  });
   (data.moves || []).forEach(t => out.push({
     kind: "move",
     id: t.id,
@@ -3220,7 +3374,7 @@ function MovementsView({
   const [allMonths, setAllMonths] = useState(false);
   const all = useMemo(() => buildMovements(data), [data]);
   const query = q.trim().toLowerCase();
-  const list = all.filter(m => (allMonths || query ? true : getPeriod(m.date) === period) && (type === "all" || m.kind === type || type === "card" && (m.kind === "cardpay" || m.kind === "expense" && m.raw.method === CARD) || type === "other" && (m.kind === "transfer" || m.kind === "move" || m.kind === "adjustment")) && (!query || m.text.toLowerCase().includes(query) || String(m.amount).includes(query.replace(/\D/g, "") || "§")));
+  const list = all.filter(m => (allMonths || query ? true : getPeriod(m.date) === period) && (type === "all" || m.kind === type || type === "card" && (m.kind === "cardpay" || m.kind === "expense" && m.raw.method === CARD) || type === "loans" && (m.kind === "loan" || m.kind === "payment") || type === "other" && (m.kind === "transfer" || m.kind === "move" || m.kind === "adjustment")) && (!query || m.text.toLowerCase().includes(query) || String(m.amount).includes(query.replace(/\D/g, "") || "§")));
   const inc = list.filter(m => m.kind === "income" && m.raw.owner === "Mío").reduce((s, m) => s + m.amount, 0);
   const exp = list.filter(m => m.kind === "expense" && m.raw.paidWith === "Mío").reduce((s, m) => s + m.amount, 0);
   const groups = [];
@@ -3249,7 +3403,7 @@ function MovementsView({
     placeholder: "Buscar: mercado, Airbnb, Mamá…"
   })), /*#__PURE__*/React.createElement("div", {
     className: "seg"
-  }, [["all", "Todos"], ["income", "Ingresos"], ["expense", "Gastos"], ["card", "Tarjeta"], ["other", "Otros"]].map(([k, l]) => /*#__PURE__*/React.createElement("button", {
+  }, [["all", "Todos"], ["income", "Ingresos"], ["expense", "Gastos"], ["card", "Tarjeta"], ["loans", "Préstamos"], ["other", "Otros"]].map(([k, l]) => /*#__PURE__*/React.createElement("button", {
     key: k,
     className: type === k ? "on" : "",
     onClick: () => setType(k)
@@ -3268,7 +3422,8 @@ function MovementsView({
       type: {
         income: "ingresos",
         expense: "gastos",
-        card: "tarjeta"
+        card: "tarjeta",
+        loans: "prestamos"
       }[type] || "todo",
       period: allMonths || query ? "" : period
     })
@@ -4366,6 +4521,7 @@ function personAccount(data, person, withPaid) {
     mine = sum(iOwe, x => x.rest);
   return {
     person,
+    held: heldOf(computeBalances(data).custodyByPerson, person),
     date: today(),
     pending,
     paid,
@@ -4389,7 +4545,7 @@ function accountText(a, note) {
     const one = x.payments.length === 1;
     return one ? `${i + 1}. ${x.reason} (${fmtDate(x.date)}): ${fmt(x.amount)}, pagado el ${fmtDate(x.payments[0].date)}` : [`${i + 1}. ${x.reason} (${fmtDate(x.date)}): ${fmt(x.amount)}`, ...x.payments.map(p => `   ${p.note}, ${fmtDate(p.date)}: -${fmt(p.amount)}`)].join("\n");
   }));
-  out.push([`Te he prestado: ${fmt(a.lent)}`, `Me has pagado: ${fmt(a.paidTotal)}`, `*${a.net >= 0 ? "Falta" : "Yo te debo"}: ${fmt(Math.abs(a.net))}*`].join("\n"));
+  out.push([`Te he prestado: ${fmt(a.lent)}`, `Me has pagado: ${fmt(a.paidTotal)}`, `*${a.net >= 0 ? "Falta" : "Yo te debo"}: ${fmt(Math.abs(a.net))}*`, ...(a.held ? [`Te tengo guardado: ${fmt(a.held)}`] : [])].join("\n"));
   if (note) out.push(note);
   return out.join("\n\n").replace(/\u00a0/g, " ");
 }
@@ -4530,7 +4686,7 @@ function accountPdf(a, note) {
     title: `Cuenta de ${a.person}`
   });
   w.head(`Cuenta de ${a.person}`, `Al ${longDate(a.date)}`, a.net > 0 ? "Debes" : a.net < 0 ? "Yo te debo" : "A paz y salvo", fmt(Math.abs(a.net)));
-  w.facts([["Te he prestado", fmt(a.lent)], ["Me has pagado", fmt(a.paidTotal)], a.mine ? ["Yo te debo", fmt(a.mine)] : ["Te falta por pagar", fmt(a.owes)]]);
+  w.facts([["Te he prestado", fmt(a.lent)], ["Me has pagado", fmt(a.paidTotal)], a.mine ? ["Yo te debo", fmt(a.mine)] : ["Te falta por pagar", fmt(a.owes)], ...(a.held ? [["Te tengo guardado", fmt(a.held)]] : [])]);
   const cols = () => {
     w.text("Fecha", M, w.y, {
       size: 9.5,
@@ -4665,6 +4821,8 @@ function exportRows(data, {
       why = l.reason ? `: ${l.reason}` : "";
     add(l.date, "Préstamo", lent ? `Le presté a ${l.person}${why}` : `Me prestó ${l.person}${why}`, "Préstamos", cc ? "Tarjeta" : l.cuenta || "", "Mío", lent ? 0 : l.amount, lent && !cc ? l.amount : 0, cc ? l.amount : 0, l.id);
     (l.payments || []).forEach(p => add(p.date, "Abono", lent ? `${l.person} me pagó${why}` : `Le pagué a ${l.person}${why}`, "Préstamos", p.cuenta || "", "Mío", lent ? p.amount : 0, lent ? 0 : p.amount, 0, p.id));
+    // Lo que pagó con plata guardada también sale de su custodia
+    if (lent) (l.payments || []).filter(p => p.cuenta === HELD).forEach(p => add(p.date, "Abono", `Pagó su deuda${why}`, HELD, HELD, l.person, 0, p.amount, 0, p.id));
   });
   (data.cardPayments || []).forEach(p => p.kind === "pago" ? add(p.date, "Pago de tarjeta", p.note || "Pago de tarjeta", "Tarjeta", p.cuenta || "", p.paidWith || "Mío", 0, p.amount, 0, p.id) : add(p.date, "Devolución", p.note || "Devolución en tarjeta", "Tarjeta", "Tarjeta", "Mío", 0, 0, -p.amount, p.id));
   (data.adjustments || []).forEach(a => a.account === "Tarjeta" ? add(a.date, "Ajuste", a.note || "Ajuste", "Ajustes", "Tarjeta", "Mío", 0, 0, a.amount, a.id) : add(a.date, "Ajuste", a.note || "Ajuste", "Ajustes", a.cuenta || "", a.account, Math.max(0, a.amount), Math.max(0, -a.amount), 0, a.id));
@@ -5047,7 +5205,9 @@ function StatementSheet({
     className: "num"
   }, fmt(a.lent))), /*#__PURE__*/React.createElement("span", null, "Me has pagado ", /*#__PURE__*/React.createElement("b", {
     className: "num"
-  }, fmt(a.paidTotal)))), a.pending.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("h4", null, "Lo que debes"), a.pending.map(item)), a.iOwe.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("h4", null, "Lo que yo te debo"), a.iOwe.map(item)), a.paid.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("h4", null, "Lo que ya pagaste"), a.paid.map(item))), /*#__PURE__*/React.createElement(Field, {
+  }, fmt(a.paidTotal))), a.held > 0 && /*#__PURE__*/React.createElement("span", null, "Te tengo guardado ", /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(a.held)))), a.pending.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("h4", null, "Lo que debes"), a.pending.map(item)), a.iOwe.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("h4", null, "Lo que yo te debo"), a.iOwe.map(item)), a.paid.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("h4", null, "Lo que ya pagaste"), a.paid.map(item))), /*#__PURE__*/React.createElement(Field, {
     label: "Mensaje al final (opcional)"
   }, /*#__PURE__*/React.createElement("input", {
     className: "input",
@@ -5216,6 +5376,73 @@ function ExportSheet({
   }, "No incluye lo que pasas de una cuenta tuya a otra, porque no entra ni sale plata."));
 }
 
+// De dónde salió y en qué se fue lo que le guardo a una persona
+function HeldSheet({
+  data,
+  person,
+  owes,
+  onCollect,
+  onExport
+}) {
+  const [all, setAll] = useState(false);
+  const x = useMemo(() => exportRows(data, {
+    from: "",
+    to: "",
+    type: "todo",
+    owner: person
+  }), [data, person]);
+  const rows = [...x.rows].reverse(),
+    has = heldOf({
+      [person]: x.end
+    }, person),
+    pay = Math.min(owes, has);
+  return /*#__PURE__*/React.createElement("div", {
+    className: "form"
+  }, owes > 0 && pay > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "note loan"
+  }, person, " te debe ", /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(owes)), ".", /*#__PURE__*/React.createElement("button", {
+    className: "btn btn-block",
+    style: {
+      marginTop: 10
+    },
+    onClick: () => onCollect(pay)
+  }, "Cobrar ", fmt(pay), " de lo guardado")), /*#__PURE__*/React.createElement("div", {
+    className: "acc",
+    tabIndex: "0",
+    role: "region",
+    "aria-label": `Plata de ${person}`
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "acc-net num"
+  }, fmt(x.end)), /*#__PURE__*/React.createElement("div", {
+    className: "acc-sum"
+  }, /*#__PURE__*/React.createElement("span", null, "Ha entrado ", /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(x.inn))), /*#__PURE__*/React.createElement("span", null, "Ha salido ", /*#__PURE__*/React.createElement("b", {
+    className: "num"
+  }, fmt(x.out)))), /*#__PURE__*/React.createElement("h4", null, "Movimientos"), rows.slice(0, all ? rows.length : 15).map((m, i) => /*#__PURE__*/React.createElement("div", {
+    className: "acc-i",
+    key: i
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "acc-r"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "acc-d"
+  }, fmtDate(m.date)), /*#__PURE__*/React.createElement("b", null, m.desc), /*#__PURE__*/React.createElement("b", {
+    className: "num" + (m.inn ? " tone-inc" : "")
+  }, m.inn ? "+" : "−", fmt(m.inn || m.out))), /*#__PURE__*/React.createElement("div", {
+    className: "acc-r pay-r"
+  }, /*#__PURE__*/React.createElement("span", null), /*#__PURE__*/React.createElement("span", null, "Saldo"), /*#__PURE__*/React.createElement("span", {
+    className: "num"
+  }, fmt(m.bal))))), !all && rows.length > 15 && /*#__PURE__*/React.createElement("button", {
+    className: "link",
+    onClick: () => setAll(true)
+  }, "Ver los otros ", rows.length - 15)), /*#__PURE__*/React.createElement("button", {
+    className: "btn btn-block",
+    onClick: onExport
+  }, "Exportar a Excel o PDF"));
+}
+
 // ═══════════ INICIO Y TARJETA ═══════════
 // Toda la plata que hay en las manos, repartida: libre, próximo pago de la tarjeta y lo que es de otros (rayado)
 function moneySplit(stats) {
@@ -5246,7 +5473,8 @@ function moneySplit(stats) {
 }
 function MoneyBand({
   stats,
-  onCard
+  onCard,
+  onHeld
 }) {
   const {
     next,
@@ -5277,10 +5505,10 @@ function MoneyBand({
   }, /*#__PURE__*/React.createElement("i", {
     className: "swatch",
     "aria-hidden": "true"
-  }), x.k === "card" ? /*#__PURE__*/React.createElement("button", {
+  }), x.k === "free" ? /*#__PURE__*/React.createElement("span", null, x.label) : /*#__PURE__*/React.createElement("button", {
     className: "plain",
-    onClick: onCard
-  }, x.label) : /*#__PURE__*/React.createElement("span", null, x.label), /*#__PURE__*/React.createElement("b", {
+    onClick: x.k === "card" ? onCard : () => onHeld(x.k)
+  }, x.label), /*#__PURE__*/React.createElement("b", {
     className: "num"
   }, fmt(x.value)))))), free < 0 && /*#__PURE__*/React.createElement("p", {
     className: "note exp"
@@ -5398,13 +5626,16 @@ function CardView({
   }, "No tienes compras a cuotas pendientes."), c.plans.map(x => /*#__PURE__*/React.createElement("button", {
     className: "plan",
     key: x.id,
-    onClick: () => onOpen({
+    onClick: () => onOpen(x.person ? {
+      kind: "loan",
+      raw: data.loans.find(l => l.id === x.id)
+    } : {
       kind: "expense",
       raw: data.expenses.find(e => e.id === x.id)
     })
   }, /*#__PURE__*/React.createElement("span", {
     className: "plan-t"
-  }, /*#__PURE__*/React.createElement("b", null, x.desc), /*#__PURE__*/React.createElement("b", {
+  }, /*#__PURE__*/React.createElement("b", null, x.person ? `${x.reason || "Préstamo"} (te lo debe ${x.person})` : x.desc), /*#__PURE__*/React.createElement("b", {
     className: "num"
   }, fmt(x.cuotaValue), " al mes")), /*#__PURE__*/React.createElement("span", {
     className: "steps",
@@ -5479,7 +5710,8 @@ function Dashboard({
   onCollect,
   onMove,
   onFixed,
-  onStatement
+  onStatement,
+  onHeld
 }) {
   const m = trends.find(t => t.period === period) || {
     ingresos: 0,
@@ -5498,7 +5730,8 @@ function Dashboard({
   const accs = stats.accounts ? Object.entries(stats.accounts).filter(([a, v]) => (data.accounts || []).includes(a) || Math.abs(v) >= 1) : null;
   return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(MoneyBand, {
     stats: stats,
-    onCard: () => goto("card")
+    onCard: () => goto("card"),
+    onHeld: onHeld
   }), /*#__PURE__*/React.createElement(QuickBar, {
     items: quick,
     onItem: onQuick,
@@ -5759,6 +5992,7 @@ function AppInner() {
         }
       });
       (data.transfers || []).forEach(t => all.add(getPeriod(t?.date)));
+      (data.loans || []).forEach(l => [l, ...(l.payments || [])].forEach(x => all.add(getPeriod(x?.date))));
       return [...all].filter(Boolean).sort().reverse();
     } catch (e) {
       console.error("periods error", e);
@@ -5998,28 +6232,37 @@ function AppInner() {
       id: uid()
     }]
   });
+  // Mi parte es un gasto mío. La de la otra persona sale de lo que le guardo, queda como deuda o mitad y mitad
   const addExpenseSplit = (exp, split) => {
-    const t = uid();
     const nd = {
       ...data,
       expenses: [...data.expenses, {
         ...exp,
-        id: t
-      }],
-      loans: [...data.loans, {
-        date: exp.date,
-        person: split.person,
-        type: "Yo presté",
-        amount: split.amount,
-        reason: exp.desc,
-        status: "Pendiente",
-        paidDate: "",
-        payments: [],
-        method: exp.method === CARD ? CARD : "",
-        cuenta: exp.cuenta || "",
         id: uid()
       }]
     };
+    if (split.held > 0) nd.expenses = [...nd.expenses, {
+      ...exp,
+      amount: split.held,
+      paidWith: split.person,
+      id: uid()
+    }];
+    if (split.owed > 0) nd.loans = [...data.loans, {
+      date: exp.date,
+      person: split.person,
+      type: "Yo presté",
+      amount: split.owed,
+      reason: exp.desc,
+      status: "Pendiente",
+      paidDate: "",
+      payments: [],
+      method: exp.method === CARD ? CARD : "",
+      ...(exp.method === CARD && exp.cuotas > 1 ? {
+        cuotas: exp.cuotas
+      } : {}),
+      cuenta: exp.cuenta || "",
+      id: uid()
+    }];
     if (!nd.people.includes(split.person)) nd.people = [...nd.people, split.person];
     saveData(nd);
   };
@@ -6088,7 +6331,7 @@ function AppInner() {
             id: uid(),
             date: c.date,
             amount: x.amount,
-            note: `Pago de ${c.person}`,
+            note: c.cuenta === HELD ? "Con plata guardada" : `Pago de ${c.person}`,
             cuenta: c.cuenta
           }],
           status: x.done ? "Pagado" : "Pendiente",
@@ -6212,8 +6455,12 @@ function AppInner() {
   const allPeople = [...new Set([...data.people, ...data.incomes.filter(i => i.owner !== "Mío").map(i => i.owner)])];
   const categories = data.categories || DEFAULT_CATEGORIES;
   const synced = !!getSyncSettings();
+  const held = stats.custodyByPerson;
   const close = () => setModal(null);
-  const openMovement = m => setModal({
+  const openMovement = m => setModal(m.kind === "payment" ? {
+    type: "payments",
+    loanId: m.raw.id
+  } : {
     type: m.kind,
     item: m.raw
   });
@@ -6240,12 +6487,13 @@ function AppInner() {
   });
   const openExport = ({
     type,
-    period
+    period,
+    owner = "todos"
   }) => setModal({
     type: "export",
     start: {
       type,
-      owner: "todos",
+      owner,
       from: period ? `${period}-01` : "",
       to: period ? localDate(new Date(Number(period.slice(0, 4)), Number(period.slice(5, 7)), 0)) : ""
     }
@@ -6302,6 +6550,27 @@ function AppInner() {
       data: data,
       person: modal.person
     }));
+    if (t === "held") sheet = /*#__PURE__*/React.createElement(Sheet, {
+      title: `Plata de ${modal.person}`,
+      onClose: close
+    }, /*#__PURE__*/React.createElement(HeldSheet, {
+      data: data,
+      person: modal.person,
+      owes: toAmount(num(((stats.loansByPerson || {})[modal.person] || {}).theyOwe)),
+      onCollect: pay => setModal({
+        type: "collect",
+        person: modal.person,
+        start: {
+          amount: amtStr(pay),
+          cuenta: HELD
+        }
+      }),
+      onExport: () => openExport({
+        type: "todo",
+        period: "",
+        owner: modal.person
+      })
+    }));
     if (t === "export") sheet = /*#__PURE__*/React.createElement(Sheet, {
       title: "Exportar",
       onClose: close
@@ -6316,7 +6585,9 @@ function AppInner() {
     }, /*#__PURE__*/React.createElement(CollectForm, {
       loans: data.loans,
       person: modal.person,
+      start: modal.start,
       accounts: accounts,
+      held: held,
       onSubmit: c => {
         collectPayment(c);
         done(`Pago de ${c.person} guardado`);
@@ -6407,6 +6678,7 @@ function AppInner() {
       accounts: accounts,
       catByDesc: it ? null : categoryByDesc(data),
       people: allPeople,
+      held: held,
       categories: categories,
       onSubmit: (d, split) => {
         if (!it) rememberPay(d.method === CARD ? CARD : d.cuenta);
@@ -6415,7 +6687,7 @@ function AppInner() {
           done("Gasto actualizado");
         } else if (split) {
           addExpenseSplit(d, split);
-          done(`Gasto guardado · ${split.person} te debe ${fmt(split.amount)}`);
+          done(["Gasto guardado", split.held > 0 && `${fmt(split.held)} de la plata de ${split.person}`, split.owed > 0 && `${split.person} te debe ${fmt(split.owed)}`].filter(Boolean).join(" · "));
         } else {
           addExpense(d);
           done("Gasto guardado");
@@ -6535,6 +6807,7 @@ function AppInner() {
       loan: loanFor(modal.loanId),
       full: modal.full,
       accounts: accounts,
+      held: held,
       onSubmit: p => {
         addPayment(modal.loanId, p);
         done("Abono guardado");
@@ -6545,6 +6818,9 @@ function AppInner() {
       onClose: close
     }, /*#__PURE__*/React.createElement(ManagePayments, {
       loan: loanFor(modal.loanId),
+      accounts: accounts,
+      held: held,
+      legacy: legacy,
       onEdit: (pid, u) => {
         editPayment(modal.loanId, pid, u);
         toast("Abono actualizado");
@@ -6623,6 +6899,10 @@ function AppInner() {
       person: p
     }),
     onStatement: openStatement,
+    onHeld: person => setModal({
+      type: "held",
+      person
+    }),
     onMove: () => setModal({
       type: "move"
     })
